@@ -1,0 +1,90 @@
+name: Build Kamgar Windows Installer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "App-feature-greyhr-hrms-modules.zip"
+      - ".github/workflows/build-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Extract and inspect project
+        shell: pwsh
+        run: |
+          $zip = "App-feature-greyhr-hrms-modules.zip"
+          if (!(Test-Path $zip)) { throw "Project ZIP not found: $zip" }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\kamgar-src" -Force
+          $pkg = Get-ChildItem "$env:RUNNER_TEMP\kamgar-src" -Filter package.json -Recurse | Select-Object -First 1
+          if (!$pkg) { throw "No package.json found in the project ZIP. This project cannot be built with the Node/Electron workflow yet." }
+          "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Using project directory: $($pkg.Directory.FullName)"
+          Get-Content $pkg.FullName
+          Get-ChildItem $pkg.Directory.FullName -Force | Select-Object Name, Mode
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          if (Test-Path "package-lock.json") {
+            npm ci
+          } else {
+            npm install
+          }
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          $pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
+          $scripts = $pkg.scripts
+          if ($scripts -and $scripts.'dist:win') {
+            npm run dist:win
+          } elseif ($scripts -and $scripts.'build:win') {
+            npm run build:win
+          } elseif ($scripts -and $scripts.'package:win') {
+            npm run package:win
+          } elseif ($scripts -and $scripts.'make:win') {
+            npm run make:win
+          } elseif ($pkg.devDependencies.'electron-builder' -or $pkg.dependencies.'electron-builder') {
+            npx electron-builder --win nsis
+          } elseif ($pkg.devDependencies.'electron-forge' -or $pkg.devDependencies.'@electron-forge/cli' -or $pkg.dependencies.'@electron-forge/cli') {
+            npx electron-forge make --platform win32 --arch x64
+          } else {
+            Write-Host "Available package scripts:"
+            $scripts | ConvertTo-Json -Depth 10
+            throw "No recognized Windows installer script or Electron packaging dependency was found."
+          }
+
+      - name: Verify installer exists
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem $env:PROJECT_DIR -Recurse -File -Include *.exe
+          if (!$files) { throw "Build completed but no .exe installer was found." }
+          $files | Select-Object FullName, Length
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\verified-installer" | Out-Null
+          $files | Copy-Item -Destination "$env:GITHUB_WORKSPACE\verified-installer" -Force
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kamgar-Windows-Installer
+          path: verified-installer/*.exe
+          if-no-files-found: error
+          retention-days: 14
