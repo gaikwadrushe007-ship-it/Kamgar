@@ -38,14 +38,6 @@ jobs:
           $pkg = Get-ChildItem "$env:RUNNER_TEMP\kamgar-release" -Filter package.json -Recurse | Select-Object -First 1
           if (!$pkg) { throw "package.json missing" }
           "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File $env:GITHUB_ENV -Append
-      - name: Publish extracted source for feature audit
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Kamgar-HRMS-Source-Audit
-          path: ${{ env.PROJECT_DIR }}
-          if-no-files-found: error
-          retention-days: 7
       - name: Apply clean-start database and test fixes
         shell: pwsh
         run: |
@@ -56,7 +48,7 @@ jobs:
           source = main.read_text(encoding="utf-8")
           source = source.replace(
               "  const sqlitePath = path.join(app.getPath('userData'), 'attendance.sqlite');",
-              "  // Clean-start profile: keep older attendance data files untouched.\\n  const sqlitePath = path.join(app.getPath('userData'), 'attendance-clean.sqlite');"
+              "  // Clean-start profile: keep older attendance data files untouched.\n  const sqlitePath = path.join(app.getPath('userData'), 'attendance-clean.sqlite');"
           )
           old = """  // First launch after upgrade: migrate the existing JSON database without losing records.
             const existing = database.prepare('SELECT id FROM app_state WHERE id = 1').get();
@@ -97,6 +89,14 @@ jobs:
           ui_text = ui_text.replace("renderer.includes('findEmployeeByName(name,department)')", "/findEmployeeByName\\\\(name,\\\\s*department\\\\)/.test(renderer)")
           ui_test.write_text(ui_text, encoding="utf-8")
           '@ | python -
+      - name: Publish extracted source for feature audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kamgar-HRMS-Source-Audit
+          path: ${{ env.PROJECT_DIR }}
+          if-no-files-found: error
+          retention-days: 7
       - name: Apply dark dropdown styling only
         shell: pwsh
         run: |
