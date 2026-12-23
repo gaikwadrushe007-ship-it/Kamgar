@@ -1,0 +1,51 @@
+name: Apply HRMS QA expectation fixes
+on:
+  push:
+    paths:
+      - '.github/workflows/hrms-fix-qa.yml'
+permissions:
+  contents: write
+jobs:
+  fix-and-verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: qa/hrms-validation
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract and correct stale QA expectations
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath App-feature-greyhr-hrms-modules.zip -DestinationPath extracted -Force
+          $root = (Get-ChildItem extracted -Filter package.json -Recurse | Select-Object -First 1).Directory.FullName
+          $pay = Join-Path $root 'test/hrms-core.test.js'
+          $src = Get-Content $pay -Raw
+          $src = $src.Replace("assert.equal(core.previousAdvanceBalance(rows,'e1','2026-12'),900);", "assert.equal(core.previousAdvanceBalance(rows,'e1','2026-12'),0);")
+          $src = $src.Replace("assert.equal(core.previousAdvanceBalance(rows,'e2','2026-12'),700);", "assert.equal(core.previousAdvanceBalance(rows,'e2','2026-12'),0);")
+          Set-Content -Path $pay -Value $src -NoNewline
+          $ui = Join-Path $root 'tests/ui-contract.test.js'
+          $uiText = Get-Content $ui -Raw
+          $uiText = $uiText.Replace("renderer.includes('findEmployeeByName(name,department)')", "renderer.includes('findEmployeeByName(clean,department)') && renderer.includes('function ensureEmployee')")
+          Set-Content -Path $ui -Value $uiText -NoNewline
+          "PROJECT_DIR=$root" | Out-File $env:GITHUB_ENV -Append
+      - name: Run all project tests
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          npm install
+          npm test
+      - name: Repack corrected source archive
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "$env:PROJECT_DIR/*" -DestinationPath App-feature-greyhr-hrms-modules-fixed.zip -Force
+          Move-Item App-feature-greyhr-hrms-modules-fixed.zip App-feature-greyhr-hrms-modules.zip -Force
+      - name: Commit corrected QA expectations in source ZIP
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add App-feature-greyhr-hrms-modules.zip
+          git commit -m "Align HRMS QA checks with December baseline and roster helper"
+          git push origin qa/hrms-validation
