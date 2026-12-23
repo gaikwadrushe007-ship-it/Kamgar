@@ -48,7 +48,7 @@ jobs:
           source = main.read_text(encoding="utf-8")
           source = source.replace(
               "  const sqlitePath = path.join(app.getPath('userData'), 'attendance.sqlite');",
-              "  // Clean-start profile: keep older attendance data files untouched.\n  const sqlitePath = path.join(app.getPath('userData'), 'attendance-clean.sqlite');"
+              "  // New blank profile; never reuse data from any earlier installer.\n  const sqlitePath = path.join(app.getPath('userData'), 'attendance-empty-start-20261223.sqlite');"
           )
           old = """  // First launch after upgrade: migrate the existing JSON database without losing records.
             const existing = database.prepare('SELECT id FROM app_state WHERE id = 1').get();
@@ -72,6 +72,113 @@ jobs:
           if "attendance-clean.sqlite" not in source:
               raise SystemExit("Clean database path was not applied.")
           main.write_text(source, encoding="utf-8")
+
+          # Remove all previously hard-coded supervisor names and seed departments.
+          main_text = main.read_text(encoding="utf-8")
+          import re
+          main_text, n = re.subn(r"const SUPERVISOR_DEFS = \[.*?\];", "const SUPERVISOR_DEFS = [];", main_text, count=1, flags=re.S)
+          if n != 1: raise SystemExit("Could not remove hard-coded supervisor roster.")
+          main_text = main_text.replace("'attendance-clean.sqlite'", "'attendance-empty-start-20261223.sqlite'")
+          template_handler = r"""
+            ipcMain.handle('employees:downloadTemplate', async () => {
+              const workbook = new ExcelJS.Workbook();
+              workbook.creator = 'V R Enterprises';
+              const sheet = workbook.addWorksheet('Employees');
+              sheet.columns = [
+                {header:'Employee Name',key:'name',width:28},
+                {header:'Department',key:'department',width:22},
+                {header:'Designation',key:'designation',width:20},
+                {header:'Mobile',key:'phone',width:16},
+                {header:'Address',key:'address',width:34},
+                {header:'Date of Birth',key:'dob',width:16},
+                {header:'Monthly Salary',key:'salary',width:18},
+                {header:'Aadhaar Number',key:'aadhaar',width:20},
+                {header:'UAN',key:'uan',width:18},
+                {header:'All Days',key:'allDays',width:14}
+              ];
+              sheet.getRow(1).font = {bold:true,color:{argb:'FFFFFFFF'}};
+              sheet.getRow(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF1E3A5F'}};
+              sheet.views = [{state:'frozen',ySplit:1}];
+              sheet.autoFilter = 'A1:J1';
+              const guide = workbook.addWorksheet('Instructions');
+              guide.addRows([
+                ['कर्मचारी Excel कशी भरावी'],
+                ['Employees शीटमध्ये प्रत्येक कर्मचाऱ्यासाठी एक ओळ भरा.'],
+                ['Employee Name: कर्मचाऱ्याचे पूर्ण नाव (आवश्यक).'],
+                ['Department: विभागाचे नाव (आवश्यक). नवीन विभागाचे नाव थेट लिहा.'],
+                ['Designation: पद / कामाचे स्वरूप.'],
+                ['Mobile: मोबाईल क्रमांक.'],
+                ['Address: पूर्ण पत्ता.'],
+                ['Date of Birth: YYYY-MM-DD या स्वरूपात जन्मतारीख.'],
+                ['Monthly Salary: मासिक पगार (आवश्यक, नसेल तर 0).'],
+                ['Aadhaar Number: 12 अंकी आधार क्रमांक (ऐच्छिक).'],
+                ['UAN: PF UAN क्रमांक (ऐच्छिक).'],
+                ['All Days: पूर्ण महिना मोजायचा असल्यास Yes, अन्यथा No.'],
+                ['उदाहरण (हे उदाहरण Employees शीटमध्ये कॉपी करू नका):'],
+                ['Ramesh Patil','Assembly','Helper','9876543210','Pune','1995-04-12',18000,'','', 'No']
+              ]);
+              guide.getColumn(1).width = 90;
+              guide.getRow(1).font = {bold:true,size:14};
+              guide.getRow(14).font = {italic:true,color:{argb:'FF2563EB'}};
+              const result = await dialog.showSaveDialog({title:'कर्मचारी आयात नमुना Excel जतन करा',defaultPath:'Kamgar-Employee-Import-Template.xlsx',filters:[{name:'Excel Workbook',extensions:['xlsx']}]});
+              if(result.canceled || !result.filePath) return {canceled:true};
+              await workbook.xlsx.writeFile(result.filePath);
+              return {canceled:false,filePath:result.filePath};
+            });
+          """
+          import_anchor = "  ipcMain.handle('employees:importExcel', async () => {"
+          if import_anchor not in main_text: raise SystemExit("Employee import handler anchor missing.")
+          main_text = main_text.replace(import_anchor, template_handler + "\n" + import_anchor, 1)
+          main.write_text(main_text, encoding="utf-8")
+
+          preload = root / "preload.js"
+          preload_text = preload.read_text(encoding="utf-8")
+          old_api = "importEmployeesExcel: () => ipcRenderer.invoke('employees:importExcel'),"
+          if old_api not in preload_text: raise SystemExit("Preload import API anchor missing.")
+          preload_text = preload_text.replace(old_api, "downloadEmployeeTemplate: () => ipcRenderer.invoke('employees:downloadTemplate'),\n  " + old_api, 1)
+          preload.write_text(preload_text, encoding="utf-8")
+
+          renderer = root / "renderer.js"
+          renderer_text = renderer.read_text(encoding="utf-8")
+          renderer_text = re.sub(r"const DEFAULT_DEPARTMENTS = \[.*?\];", "const DEFAULT_DEPARTMENTS = [];", renderer_text, count=1, flags=re.S)
+          renderer_text, n = re.subn(r"const DEFAULT_SUPERVISORS = \[.*?\];", "const DEFAULT_SUPERVISORS = [];", renderer_text, count=1, flags=re.S)
+          if n != 1: raise SystemExit("Could not remove hard-coded supervisor roster from UI.")
+          renderer_text = renderer_text.replace("DEPARTMENTS = [...new Set([...DEFAULT_DEPARTMENTS, ...((db?.hrms?.company?.departments)||[]), ...(db?.employees || []).map(e => String(e.department || '').trim()).filter(Boolean)])];",
+              "DEPARTMENTS = [...new Set([...((db?.hrms?.company?.departments)||[]), ...(db?.employees || []).map(e => String(e.department || '').trim()).filter(Boolean)])];")
+          renderer_anchor = "$('importEmployeeExcel').onclick = async () => {"
+          template_click = r"""
+          $('downloadEmployeeTemplate').onclick = async () => {
+            try {
+              const result = await window.attendanceAPI.downloadEmployeeTemplate();
+              if (!result || result.canceled) return;
+              $('employeeExportResult').textContent = 'नमुना Excel जतन झाला. त्यात माहिती भरून खालील आयात बटण वापरा.';
+            } catch (error) { alert('नमुना Excel तयार करता आला नाही: ' + (error.message || 'अज्ञात त्रुटी')); }
+          };
+          """
+          if renderer_anchor not in renderer_text: raise SystemExit("Renderer employee import anchor missing.")
+          renderer_text = renderer_text.replace(renderer_anchor, template_click + "\n" + renderer_anchor, 1)
+          old_sup = """    db.supervisors = DEFAULT_SUPERVISORS.map(base=>{
+              const match=importedSupervisors.find(x=>x.id===base.id||window.HRMSCore.employeeNameKey(x.name)===window.HRMSCore.employeeNameKey(base.name));
+              return {...base,...(match||{}),id:base.id,department:canonicalDepartmentName((match||base).department||base.department)};
+            });"""
+          if old_sup not in renderer_text: raise SystemExit("Default supervisor merge block missing.")
+          renderer_text = renderer_text.replace(old_sup, "    db.supervisors = importedSupervisors.map(x=>({...x,department:canonicalDepartmentName(x.department||'')}));", 1)
+          # Remove roster-specific Raju Jadhav cleanup from generic employee imports.
+          start = "    const namdevSupervisorId="
+          end = "    db.employees.forEach((employee,index)=>"
+          a,b=renderer_text.find(start),renderer_text.find(end)
+          if a<0 or b<a: raise SystemExit("Roster-specific cleanup block missing.")
+          renderer_text = renderer_text[:a] + "    const removedRaju=0;\n" + renderer_text[b:]
+          renderer_text = renderer_text.replace("Excel टीम अपडेट पूर्ण.", "कर्मचारी यादी आयात पूर्ण.")
+          renderer.write_text(renderer_text, encoding="utf-8")
+
+          html = root / "index.html"
+          html_text = html.read_text(encoding="utf-8")
+          old_buttons = '<button id="importEmployeeExcel" class="secondary" type="button">Excel अपडेट आयात</button>'
+          if old_buttons not in html_text: raise SystemExit("Employee Excel import button missing.")
+          html_text = html_text.replace(old_buttons, '<button id="downloadEmployeeTemplate" class="secondary" type="button">↓ नमुना Excel डाउनलोड</button><button id="importEmployeeExcel" class="primary" type="button">भरलेली कर्मचारी यादी आयात करा</button>', 1)
+          html.write_text(html_text, encoding="utf-8")
+
           core = root / "src" / "hrms-core.js"
           core_text = core.read_text(encoding="utf-8")
           core_text = core_text.replace(
