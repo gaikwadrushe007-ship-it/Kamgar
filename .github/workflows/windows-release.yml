@@ -44,20 +44,7 @@ jobs:
           Set-Location $env:PROJECT_DIR
           $cssFiles = @("styles.css", "src/styles.css") | Where-Object { Test-Path $_ }
           if (!$cssFiles) { throw "Expected stylesheet not found; CSS update was not applied." }
-          $override = @'
-
-/* Dark native dropdowns */
-select,
-select option,
-select optgroup {
-  color-scheme: dark;
-  background-color: #1e293b;
-  color: #f8fafc;
-}
-select:focus {
-  outline-color: #64748b;
-}
-'@
+          $override = @("/* Dark native dropdowns */", "select,", "select option,", "select optgroup {", "  color-scheme: dark;", "  background-color: #1e293b;", "  color: #f8fafc;", "}", "select:focus {", "  outline-color: #64748b;", "}") -join [Environment]::NewLine
           foreach ($file in $cssFiles) {
             Add-Content -Path $file -Value $override -Encoding utf8
           }
