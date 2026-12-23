@@ -35,10 +35,10 @@ jobs:
         id: source
         shell: pwsh
         run: |
-          if ("$${{ github.event_name }}" -eq "workflow_dispatch") {
-            "ref=$${{ inputs.source_branch }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            "ref=${{ inputs.source_branch }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           } else {
-            "ref=$${{ github.ref_name }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            "ref=${{ github.ref_name }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           }
 
       - name: Checkout selected project branch
