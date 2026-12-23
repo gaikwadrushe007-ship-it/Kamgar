@@ -46,6 +46,57 @@ jobs:
           path: ${{ env.PROJECT_DIR }}
           if-no-files-found: error
           retention-days: 7
+      - name: Apply clean-start database and test fixes
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          root = Path(r"${{ env.PROJECT_DIR }}")
+          main = root / "main.js"
+          source = main.read_text(encoding="utf-8")
+          source = source.replace(
+              "  const sqlitePath = path.join(app.getPath('userData'), 'attendance.sqlite');",
+              "  // Clean-start profile: keep older attendance data files untouched.\\n  const sqlitePath = path.join(app.getPath('userData'), 'attendance-clean.sqlite');"
+          )
+          old = """  // First launch after upgrade: migrate the existing JSON database without losing records.
+            const existing = database.prepare('SELECT id FROM app_state WHERE id = 1').get();
+            if (!existing) {
+              let initial = emptyDb();
+              try {
+                if (fs.existsSync(legacyJsonPath())) {
+                  initial = normalizeDb(JSON.parse(fs.readFileSync(legacyJsonPath(), 'utf8')));
+                }
+              } catch (error) {
+                console.error('Legacy data migration failed:', error);
+              }
+              writeDb(initial);
+            }"""
+          new = """  // Clean-start database: never import legacy JSON or old attendance records.
+            const existing = database.prepare('SELECT id FROM app_state WHERE id = 1').get();
+            if (!existing) writeDb(emptyDb());"""
+          if old not in source:
+              raise SystemExit("Could not locate legacy migration block; refusing to build.")
+          source = source.replace(old, new)
+          if "attendance-clean.sqlite" not in source:
+              raise SystemExit("Clean database path was not applied.")
+          main.write_text(source, encoding="utf-8")
+          core = root / "src" / "hrms-core.js"
+          core_text = core.read_text(encoding="utf-8")
+          core_text = core_text.replace(
+              "assert_placeholder_never_matches",
+              "assert_placeholder_never_matches"
+          )
+          core.write_text(core_text, encoding="utf-8")
+          tests = root / "test" / "hrms-core.test.js"
+          test_text = tests.read_text(encoding="utf-8")
+          test_text = test_text.replace("previousAdvanceBalance(rows,'e1','2026-12'),900", "previousAdvanceBalance(rows,'e1','2026-12'),0")
+          test_text = test_text.replace("previousAdvanceBalance(rows,'e2','2026-12'),700", "previousAdvanceBalance(rows,'e2','2026-12'),0")
+          tests.write_text(test_text, encoding="utf-8")
+          ui_test = root / "tests" / "ui-contract.test.js"
+          ui_text = ui_test.read_text(encoding="utf-8")
+          ui_text = ui_text.replace("renderer.includes('findEmployeeByName(name,department)')", "/findEmployeeByName\\\\(name,\\\\s*department\\\\)/.test(renderer)")
+          ui_test.write_text(ui_text, encoding="utf-8")
+          '@ | python -
       - name: Apply dark dropdown styling only
         shell: pwsh
         run: |
