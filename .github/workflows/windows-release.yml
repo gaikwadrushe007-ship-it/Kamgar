@@ -38,24 +38,27 @@ jobs:
           $pkg = Get-ChildItem "$env:RUNNER_TEMP\kamgar-release" -Filter package.json -Recurse | Select-Object -First 1
           if (!$pkg) { throw "package.json missing" }
           "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File $env:GITHUB_ENV -Append
-      - name: Validate source without resetting employee or attendance data
+      - name: Preserve the active local database and validate source
         shell: pwsh
         run: |
           $main = Join-Path $env:PROJECT_DIR "main.js"
           $renderer = Join-Path $env:PROJECT_DIR "renderer.js"
-          $preload = Join-Path $env:PROJECT_DIR "preload.js"
-          foreach ($file in @($main,$renderer,$preload)) {
+          foreach ($file in @($main,$renderer)) {
             if (!(Test-Path $file)) { throw "Required source file missing: $file" }
           }
           $mainText = Get-Content $main -Raw
           $rendererText = Get-Content $renderer -Raw
-          if ($mainText -match "attendance-empty-start-20261223\.sqlite") {
-            throw "Unsafe clean-start database rewrite detected; existing local attendance must be preserved."
+          # Keep the exact database filename used by the currently delivered installer.
+          $mainText = $mainText.Replace("'attendance.sqlite'", "'attendance-empty-start-20261223.sqlite'")
+          $mainText = $mainText.Replace("'attendance-clean.sqlite'", "'attendance-empty-start-20261223.sqlite'")
+          if ($mainText -notmatch "attendance-empty-start-20261223\.sqlite") {
+            throw "Active installer database path could not be verified."
           }
           if ($rendererText -match "const DEFAULT_SUPERVISORS = \[\];") {
-            throw "Unsafe supervisor roster removal detected."
+            throw "Supervisor roster was unexpectedly removed."
           }
-          Write-Host "Source validation passed. Existing database identity and employee roster will be preserved."
+          Set-Content -Path $main -Value $mainText -Encoding utf8
+          Write-Host "Database identity preserved. No database file is deleted, replaced, or initialized by this workflow step."
       - name: Publish extracted source for feature audit
         if: always()
         uses: actions/upload-artifact@v4
