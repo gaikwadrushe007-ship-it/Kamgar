@@ -1,0 +1,57 @@
+name: Kamgar HRMS QA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "App-feature-greyhr-hrms-modules.zip"
+      - ".github/workflows/hrms-qa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract source archive
+        shell: pwsh
+        run: |
+          $zip = "App-feature-greyhr-hrms-modules.zip"
+          if (!(Test-Path $zip)) { throw "Source ZIP missing" }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\kamgar-qa" -Force
+          $pkg = Get-ChildItem "$env:RUNNER_TEMP\kamgar-qa" -Filter package.json -Recurse | Select-Object -First 1
+          if (!$pkg) { throw "package.json missing from source archive" }
+          "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File $env:GITHUB_ENV -Append
+          $required = @("main.js","renderer.js","preload.js","index.html","styles.css")
+          foreach ($name in $required) {
+            if (!(Get-ChildItem $pkg.Directory.FullName -Filter $name -Recurse | Select-Object -First 1)) {
+              throw "Required Electron app file missing: $name"
+            }
+          }
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          if (Test-Path package-lock.json) { npm ci } else { npm install }
+      - name: Run project tests
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          if ($pkg.scripts.test) { npm test } else { throw "No test script defined; QA cannot certify feature behavior." }
+      - name: Check Electron packaging configuration
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          if (!$pkg.main) { throw "Electron entry point is not declared in package.json" }
+          if (!$pkg.devDependencies.electron -and !$pkg.dependencies.electron) { throw "Electron dependency missing" }
+          if (!$pkg.devDependencies.'electron-builder' -and !$pkg.dependencies.'electron-builder' -and !$pkg.devDependencies.'@electron-forge/cli' -and !$pkg.dependencies.'@electron-forge/cli') {
+            throw "Windows packaging tool missing"
+          }
