@@ -39,6 +39,20 @@ jobs:
         run: |
           Set-Location $env:PROJECT_DIR
           if (Test-Path package-lock.json) { npm ci } else { npm install }
+      - name: Diagnose failing feature implementations
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          Write-Host '=== package scripts ==='
+          Get-Content package.json
+          Write-Host '=== payroll test cases ==='
+          Get-Content test/hrms-core.test.js
+          Write-Host '=== advance/payroll implementation ==='
+          Select-String -Path src/hrms-core.js,renderer.js -Pattern 'advance|carry|payroll|month' -Context 2,3
+          Write-Host '=== WhatsApp UI contract ==='
+          Get-Content tests/ui-contract.test.js
+          Write-Host '=== WhatsApp renderer implementation ==='
+          Select-String -Path renderer.js -Pattern 'findEmployee|WhatsApp|whatsapp|department|roster' -Context 2,3
       - name: Run project tests
         shell: pwsh
         run: |
