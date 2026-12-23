@@ -79,6 +79,45 @@ jobs:
           main_text, n = re.subn(r"const SUPERVISOR_DEFS = \[.*?\];", "const SUPERVISOR_DEFS = [];", main_text, count=1, flags=re.S)
           if n != 1: raise SystemExit("Could not remove hard-coded supervisor roster.")
           main_text = main_text.replace("'attendance-clean.sqlite'", "'attendance-empty-start-20261223.sqlite'")
+
+          # Read supervisor/team relationships from the uploaded roster, not from an old hard-coded list.
+          main_text = main_text.replace(
+              "let nameCol=5, deptCol=1, salaryCol=7, uanCol=-1, designationCol=-1, phoneCol=-1, dobCol=-1, aadhaarCol=-1, addressCol=-1, allDaysCol=-1, firstDataRow=2;",
+              "let nameCol=5, deptCol=1, salaryCol=7, uanCol=-1, designationCol=-1, phoneCol=-1, dobCol=-1, aadhaarCol=-1, addressCol=-1, allDaysCol=-1, supervisorNameCol=-1, firstDataRow=2;"
+          )
+          main_text = main_text.replace(
+              "const allDays=vals.findIndex(x=>['alldays','allattendance','सर्वदिवस','संपूर्णमहिना'].includes(x));",
+              "const allDays=vals.findIndex(x=>['alldays','allattendance','सर्वदिवस','संपूर्णमहिना'].includes(x));\\n      const supervisorName=vals.findIndex(x=>['supervisorname','teamleader','supervisor','सुपरवायझर','मुकादम','टीमलीडर'].includes(x));"
+          )
+          main_text = main_text.replace("allDaysCol=allDays;firstDataRow=r+1;", "allDaysCol=allDays;supervisorNameCol=supervisorName;firstDataRow=r+1;")
+          supervisor_scan_anchor = "    const rows=[];"
+          supervisor_scan = """
+            let scanLastDepartment='';
+            for(let r=firstDataRow;r<=sheet.rowCount;r++){
+              const scanRow=sheet.getRow(r);
+              const scanRawDepartment=String(scanRow.getCell(deptCol).text||'').trim();
+              if(scanRawDepartment && scanRawDepartment!=='.') scanLastDepartment=scanRawDepartment;
+              const scanDepartment=scanRawDepartment==='.'?scanLastDepartment:(scanRawDepartment||scanLastDepartment);
+              const scanName=String(scanRow.getCell(nameCol).text||'').trim().replace(/\\\\s+/g,' ');
+              const scanDesignation=designationCol>=0?String(scanRow.getCell(designationCol).text||'').trim():'';
+              if(scanName && scanDepartment && /supervisor|team\\\\s*leader|सुपरवायझर|मुकादम/i.test(scanDesignation)){
+                const sup={id:'sup-'+HRMSCore.employeeNameKey(scanName),name:scanName,department:scanDepartment,sortOrder:r};
+                supervisors.push(sup);
+                byKey.set(norm(scanName)+'|'+canonicalDepartmentKey(scanDepartment),sup);
+              }
+            }
+          """
+          if supervisor_scan_anchor not in main_text: raise SystemExit("Supervisor roster scan insertion point missing.")
+          main_text = main_text.replace(supervisor_scan_anchor, supervisor_scan + "\\n" + supervisor_scan_anchor, 1)
+          main_text = main_text.replace(
+              "const supervisor=byKey.get(norm(name)+'|'+canonicalDepartmentKey(department));",
+              "const supervisor=byKey.get(norm(name)+'|'+canonicalDepartmentKey(department));\\n      const explicitSupervisorName=supervisorNameCol>=0?String(row.getCell(supervisorNameCol).text||'').trim():'';\\n      const explicitSupervisor=explicitSupervisorName?byKey.get(norm(explicitSupervisorName)+'|'+canonicalDepartmentKey(department)):null;"
+          )
+          main_text = main_text.replace(
+              "supervisorId:supervisor?supervisor.id:(activeDepartment===department?activeSupervisor:null),isSupervisor:!!supervisor",
+              "supervisorId:supervisor?supervisor.id:(explicitSupervisor?explicitSupervisor.id:(activeDepartment===department?activeSupervisor:null)),isSupervisor:!!supervisor"
+          )
+
           template_handler = r"""
             ipcMain.handle('employees:downloadTemplate', async () => {
               const workbook = new ExcelJS.Workbook();
@@ -87,6 +126,7 @@ jobs:
               sheet.columns = [
                 {header:'Employee Name',key:'name',width:28},
                 {header:'Department',key:'department',width:22},
+                {header:'Supervisor Name',key:'supervisorName',width:24},
                 {header:'Designation',key:'designation',width:20},
                 {header:'Mobile',key:'phone',width:16},
                 {header:'Address',key:'address',width:34},
@@ -99,13 +139,14 @@ jobs:
               sheet.getRow(1).font = {bold:true,color:{argb:'FFFFFFFF'}};
               sheet.getRow(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF1E3A5F'}};
               sheet.views = [{state:'frozen',ySplit:1}];
-              sheet.autoFilter = 'A1:J1';
+              sheet.autoFilter = 'A1:K1';
               const guide = workbook.addWorksheet('Instructions');
               guide.addRows([
                 ['कर्मचारी Excel कशी भरावी'],
                 ['Employees शीटमध्ये प्रत्येक कर्मचाऱ्यासाठी एक ओळ भरा.'],
                 ['Employee Name: कर्मचाऱ्याचे पूर्ण नाव (आवश्यक).'],
                 ['Department: विभागाचे नाव (आवश्यक). नवीन विभागाचे नाव थेट लिहा.'],
+                ['Supervisor Name: या कर्मचाऱ्याचा टीम लीडर / सुपरवायझरचे नाव (ऐच्छिक).'],
                 ['Designation: पद / कामाचे स्वरूप.'],
                 ['Mobile: मोबाईल क्रमांक.'],
                 ['Address: पूर्ण पत्ता.'],
@@ -115,7 +156,7 @@ jobs:
                 ['UAN: PF UAN क्रमांक (ऐच्छिक).'],
                 ['All Days: पूर्ण महिना मोजायचा असल्यास Yes, अन्यथा No.'],
                 ['उदाहरण (हे उदाहरण Employees शीटमध्ये कॉपी करू नका):'],
-                ['Ramesh Patil','Assembly','Helper','9876543210','Pune','1995-04-12',18000,'','', 'No']
+                ['Ramesh Patil','Assembly','Suresh More','Helper','9876543210','Pune','1995-04-12',18000,'','', 'No']
               ]);
               guide.getColumn(1).width = 90;
               guide.getRow(1).font = {bold:true,size:14};
