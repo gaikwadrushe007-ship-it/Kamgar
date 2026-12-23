@@ -75,8 +75,12 @@ jobs:
         if: success()
         shell: pwsh
         run: |
-          Compress-Archive -Path "$env:PROJECT_DIR/*" -DestinationPath App-feature-greyhr-hrms-modules-fixed.zip -Force
+          $stage = Join-Path $env:RUNNER_TEMP 'kamgar-source-package'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Get-ChildItem -Force $env:PROJECT_DIR | Where-Object { $_.Name -ne 'node_modules' -and $_.Name -ne 'release' } | ForEach-Object { Copy-Item $_.FullName $stage -Recurse -Force }
+          Compress-Archive -Path "$stage/*" -DestinationPath App-feature-greyhr-hrms-modules-fixed.zip -Force
           Move-Item App-feature-greyhr-hrms-modules-fixed.zip App-feature-greyhr-hrms-modules.zip -Force
+          if ((Get-Item App-feature-greyhr-hrms-modules.zip).Length -gt 90000000) { throw 'Source archive unexpectedly exceeds GitHub file size limit' }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add App-feature-greyhr-hrms-modules.zip
