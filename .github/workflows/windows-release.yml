@@ -157,7 +157,7 @@ jobs:
           """
           if renderer_anchor not in renderer_text: raise SystemExit("Renderer employee import anchor missing.")
           renderer_text = renderer_text.replace(renderer_anchor, template_click + "\n" + renderer_anchor, 1)
-          renderer_text, n = re.subn(r"db\\.supervisors = DEFAULT_SUPERVISORS\\.map\\(base=>\\{.*?\\n\\s*\\}\\);", "db.supervisors = importedSupervisors.map(x=>({...x,department:canonicalDepartmentName(x.department||'')}));", renderer_text, count=1, flags=re.S)
+          renderer_text, n = re.subn(r"db\.supervisors = DEFAULT_SUPERVISORS\.map\(base=>\{.*?\n\s*\}\);", "db.supervisors = importedSupervisors.map(x=>({...x,department:canonicalDepartmentName(x.department||'')}));", renderer_text, count=1, flags=re.S)
           if n != 1: raise SystemExit("Could not replace default supervisor merge block.")
           # Remove roster-specific Raju Jadhav cleanup from generic employee imports.
           start = "    const namdevSupervisorId="
