@@ -1,0 +1,70 @@
+name: Kamgar HRMS Windows Release
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "App-feature-greyhr-hrms-modules.zip"
+      - ".github/workflows/windows-release.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract and validate source
+        shell: pwsh
+        run: |
+          $zip = "App-feature-greyhr-hrms-modules.zip"
+          if (!(Test-Path $zip)) { throw "Source ZIP missing" }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\kamgar-release" -Force
+          $pkg = Get-ChildItem "$env:RUNNER_TEMP\kamgar-release" -Filter package.json -Recurse | Select-Object -First 1
+          if (!$pkg) { throw "package.json missing" }
+          "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File $env:GITHUB_ENV -Append
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          if (Test-Path package-lock.json) { npm ci } else { npm install }
+      - name: Run automated tests
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          if (!$pkg.scripts.test) { throw "No automated test script. Release blocked." }
+          npm test
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $s = $pkg.scripts
+          if ($s.'dist:win') { npm run dist:win }
+          elseif ($s.'build:win') { npm run build:win }
+          elseif ($s.'package:win') { npm run package:win }
+          elseif ($s.'make:win') { npm run make:win }
+          elseif ($pkg.devDependencies.'electron-builder' -or $pkg.dependencies.'electron-builder') { npx electron-builder --win nsis }
+          elseif ($pkg.devDependencies.'@electron-forge/cli' -or $pkg.dependencies.'@electron-forge/cli') { npx electron-forge make --platform win32 --arch x64 }
+          else { throw "No supported Windows packaging configuration found." }
+      - name: Verify installer and publish artifact
+        shell: pwsh
+        run: |
+          $out = "$env:GITHUB_WORKSPACE\verified-installer"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $files = Get-ChildItem $env:PROJECT_DIR -Recurse -File -Include *.exe | Where-Object { $_.Length -gt 1MB }
+          if (!$files) { throw "No valid-sized EXE installer generated." }
+          $files | Copy-Item -Destination $out -Force
+          Get-ChildItem $out | Select-Object Name,Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kamgar-HRMS-Windows-Installer
+          path: verified-installer/*.exe
+          if-no-files-found: error
+          retention-days: 30
