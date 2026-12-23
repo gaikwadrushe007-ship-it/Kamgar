@@ -38,6 +38,14 @@ jobs:
           $pkg = Get-ChildItem "$env:RUNNER_TEMP\kamgar-release" -Filter package.json -Recurse | Select-Object -First 1
           if (!$pkg) { throw "package.json missing" }
           "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File $env:GITHUB_ENV -Append
+      - name: Publish extracted source for feature audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kamgar-HRMS-Source-Audit
+          path: ${{ env.PROJECT_DIR }}
+          if-no-files-found: error
+          retention-days: 7
       - name: Apply dark dropdown styling only
         shell: pwsh
         run: |
