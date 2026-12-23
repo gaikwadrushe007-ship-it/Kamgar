@@ -1,0 +1,28 @@
+name: HRMS failure diagnostics
+on:
+  push:
+    paths:
+      - '.github/workflows/hrms-diagnostics.yml'
+  workflow_dispatch:
+jobs:
+  inspect:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source ZIP
+        shell: pwsh
+        run: Expand-Archive -LiteralPath App-feature-greyhr-hrms-modules.zip -DestinationPath extracted
+      - name: Print failing test and related implementation
+        shell: pwsh
+        run: |
+          $root = Join-Path $PWD 'extracted/App-feature-greyhr-hrms-modules'
+          Write-Host '=== package scripts ==='
+          Get-Content "$root/package.json"
+          Write-Host '=== payroll test ==='
+          Get-Content "$root/test/hrms-core.test.js"
+          Write-Host '=== payroll carry-forward implementation matches ==='
+          Select-String -Path "$root/src/hrms-core.js","$root/renderer.js" -Pattern 'advance|carry|payroll|month' -Context 2,3
+          Write-Host '=== WhatsApp UI contract ==='
+          Get-Content "$root/tests/ui-contract.test.js"
+          Write-Host '=== WhatsApp renderer matches ==='
+          Select-String -Path "$root/renderer.js" -Pattern 'findEmployee|WhatsApp|whatsapp|department|roster' -Context 2,3
