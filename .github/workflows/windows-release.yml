@@ -38,6 +38,30 @@ jobs:
           $pkg = Get-ChildItem "$env:RUNNER_TEMP\kamgar-release" -Filter package.json -Recurse | Select-Object -First 1
           if (!$pkg) { throw "package.json missing" }
           "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File $env:GITHUB_ENV -Append
+      - name: Apply dark dropdown styling only
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          $cssFiles = @("styles.css", "src/styles.css") | Where-Object { Test-Path $_ }
+          if (!$cssFiles) { throw "Expected stylesheet not found; CSS update was not applied." }
+          $override = @'
+
+/* Dark native dropdowns */
+select,
+select option,
+select optgroup {
+  color-scheme: dark;
+  background-color: #1e293b;
+  color: #f8fafc;
+}
+select:focus {
+  outline-color: #64748b;
+}
+'@
+          foreach ($file in $cssFiles) {
+            Add-Content -Path $file -Value $override -Encoding utf8
+          }
+          Write-Host "Applied dark dropdown styling to: $($cssFiles -join ', ')"
       - name: Install dependencies
         shell: pwsh
         run: |
