@@ -191,6 +191,18 @@ jobs:
           ui_test = root / "tests" / "ui-contract.test.js"
           ui_text = ui_test.read_text(encoding="utf-8")
           ui_text = ui_text.replace("assert.ok(renderer.includes('findEmployeeByName(name,department)'))", "assert.ok(renderer.includes('findEmployeeByName(name,department') || renderer.includes('findEmployeeByName(name, department'))")
+          ui_text += """
+          test('fresh installer is blank and provides employee Excel template',()=>{
+            const main=fs.readFileSync(path.join(root,'main.js'),'utf8');
+            assert.ok(main.includes('attendance-empty-start-20261223.sqlite'));
+            assert.ok(main.includes('const SUPERVISOR_DEFS = [];'));
+            assert.ok(main.includes("employees:downloadTemplate"));
+            assert.ok(renderer.includes('const DEFAULT_DEPARTMENTS = [];'));
+            assert.ok(renderer.includes('const DEFAULT_SUPERVISORS = [];'));
+            assert.ok(renderer.includes('downloadEmployeeTemplate'));
+            assert.ok(html.includes('downloadEmployeeTemplate'));
+          });
+          """
           ui_test.write_text(ui_text, encoding="utf-8")
           '@ | python -
       - name: Publish extracted source for feature audit
