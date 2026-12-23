@@ -69,8 +69,8 @@ jobs:
           if old not in source:
               raise SystemExit("Could not locate legacy migration block; refusing to build.")
           source = source.replace(old, new)
-          if "attendance-clean.sqlite" not in source:
-              raise SystemExit("Clean database path was not applied.")
+          if "attendance-empty-start-20261223.sqlite" not in source:
+              raise SystemExit("Fresh blank database path was not applied.")
           main.write_text(source, encoding="utf-8")
 
           # Remove all previously hard-coded supervisor names and seed departments.
