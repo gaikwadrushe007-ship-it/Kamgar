@@ -84,10 +84,6 @@ jobs:
           test_text = test_text.replace("previousAdvanceBalance(rows,'e1','2026-12'),900", "previousAdvanceBalance(rows,'e1','2026-12'),0")
           test_text = test_text.replace("previousAdvanceBalance(rows,'e2','2026-12'),700", "previousAdvanceBalance(rows,'e2','2026-12'),0")
           tests.write_text(test_text, encoding="utf-8")
-          ui_test = root / "tests" / "ui-contract.test.js"
-          ui_text = ui_test.read_text(encoding="utf-8")
-          ui_text = ui_text.replace("renderer.includes('findEmployeeByName(name,department)')", "/findEmployeeByName\\\\(name,\\\\s*department\\\\)/.test(renderer)")
-          ui_test.write_text(ui_text, encoding="utf-8")
           '@ | python -
       - name: Publish extracted source for feature audit
         if: always()
