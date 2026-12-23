@@ -1,0 +1,102 @@
+name: Kamgar HRMS CI and Windows Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Branch containing the approved HRMS source ZIP
+        required: true
+        default: develop/hrms-source
+        type: choice
+        options:
+          - develop/hrms-source
+          - qa/hrms-validation
+          - build/hrms-windows-installer
+          - release/windows-installer
+  push:
+    branches:
+      - develop/hrms-source
+      - qa/hrms-validation
+      - build/hrms-windows-installer
+      - release/windows-installer
+    paths:
+      - "App-feature-greyhr-hrms-modules.zip"
+      - ".github/workflows/hrms-pipeline.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Select source branch
+        id: source
+        shell: pwsh
+        run: |
+          if ("$${{ github.event_name }}" -eq "workflow_dispatch") {
+            "ref=$${{ inputs.source_branch }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "ref=$${{ github.ref_name }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Checkout selected project branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.ref }}
+          path: project-branch
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract existing HRMS source archive
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:GITHUB_WORKSPACE "project-branch\App-feature-greyhr-hrms-modules.zip"
+          if (!(Test-Path $zip)) { throw "HRMS source ZIP missing from selected branch." }
+          $src = Join-Path $env:RUNNER_TEMP "kamgar-hrms-source"
+          Expand-Archive -LiteralPath $zip -DestinationPath $src -Force
+          $pkg = Get-ChildItem $src -Filter package.json -Recurse -File | Select-Object -First 1
+          if (!$pkg) { throw "package.json not found inside the existing HRMS source ZIP." }
+          "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Project directory: $($pkg.Directory.FullName)"
+
+      - name: Install project dependencies
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          if (Test-Path "package-lock.json") { npm ci } else { npm install }
+
+      - name: Run existing automated test suite
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          $pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
+          if (!$pkg.scripts.test) { throw "No test script found. Installer build is blocked." }
+          npm test
+
+      - name: Build Windows installer from the same source
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          $pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
+          $s = $pkg.scripts
+          if ($s.'dist:win') { npm run dist:win }
+          elseif ($s.'build:win') { npm run build:win }
+          elseif ($s.'package:win') { npm run package:win }
+          elseif ($s.'make:win') { npm run make:win }
+          elseif ($pkg.devDependencies.'electron-builder' -or $pkg.dependencies.'electron-builder') { npx electron-builder --win nsis }
+          elseif ($pkg.devDependencies.'@electron-forge/cli' -or $pkg.dependencies.'@electron-forge/cli') { npx electron-forge make --platform win32 --arch x64 }
+          else { throw "No supported Windows installer configuration found in package.json." }
+
+      - name: Verify and upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kamgar-HRMS-Windows-Installer
+          path: |
+            ${{ runner.temp }}/kamgar-hrms-source/**/*.exe
+          if-no-files-found: error
+          retention-days: 30
