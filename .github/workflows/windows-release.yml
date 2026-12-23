@@ -83,6 +83,35 @@ jobs:
         run: |
           Set-Location $env:PROJECT_DIR
           if (Test-Path package-lock.json) { npm ci } else { npm install }
+      - name: Package offline Marathi and English OCR language data
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          npm install --no-save @tesseract.js-data/eng@1.0.0 @tesseract.js-data/mar@1.0.0
+          New-Item -ItemType Directory -Force -Path "ocr-data" | Out-Null
+          @'
+          const fs = require('fs');
+          const path = require('path');
+          const zlib = require('zlib');
+          for (const lang of ['eng', 'mar']) {
+            const root = path.join('node_modules', '@tesseract.js-data', lang);
+            const matches = [];
+            const walk = dir => {
+              for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (entry.name === lang + '.traineddata.gz') matches.push(full);
+              }
+            };
+            walk(root);
+            if (!matches.length) throw new Error('Missing offline OCR language data: ' + lang);
+            fs.writeFileSync(path.join('ocr-data', lang + '.traineddata'), zlib.gunzipSync(fs.readFileSync(matches[0])));
+          }
+          '@ | Set-Content -Path "$env:RUNNER_TEMP\install-ocr-data.cjs" -Encoding utf8
+          node "$env:RUNNER_TEMP\install-ocr-data.cjs"
+          foreach ($lang in @("eng","mar")) {
+            if (!(Test-Path "ocr-data\$lang.traineddata")) { throw "Offline OCR data missing: $lang" }
+          }
       - name: Run automated tests
         shell: pwsh
         run: |
