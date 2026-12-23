@@ -19,6 +19,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          ref: qa/hrms-validation
+          path: source-archive
+      - name: Use validated source archive from QA branch
+        shell: pwsh
+        run: |
+          $sourceZip = Join-Path $env:GITHUB_WORKSPACE "source-archive\App-feature-greyhr-hrms-modules.zip"
+          if (!(Test-Path $sourceZip)) { throw "Validated QA source archive not found." }
+          Copy-Item $sourceZip (Join-Path $env:GITHUB_WORKSPACE "App-feature-greyhr-hrms-modules.zip") -Force
       - name: Extract and validate source
         shell: pwsh
         run: |
