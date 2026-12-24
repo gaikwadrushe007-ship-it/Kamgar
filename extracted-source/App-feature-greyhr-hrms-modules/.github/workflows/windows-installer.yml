@@ -1,0 +1,74 @@
+name: Windows Build
+
+on:
+  push:
+    branches:
+      - feature/greyhr-hrms-modules
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-build:
+    name: Build and validate Windows desktop app (no installer)
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Validate JavaScript syntax
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check renderer.js
+          node --check src/hrms-core.js
+
+      - name: Run regression tests
+        run: npm test
+
+      - name: Run Electron HRMS smoke test
+        run: npm run test:smoke
+
+      - name: Download offline OCR language models
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path ocr-data | Out-Null
+          Invoke-WebRequest -Uri https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata -OutFile ocr-data/eng.traineddata
+          Invoke-WebRequest -Uri https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/mar.traineddata -OutFile ocr-data/mar.traineddata
+          if ((Get-Item ocr-data/eng.traineddata).Length -lt 1000000) { throw 'English OCR model download failed.' }
+          if ((Get-Item ocr-data/mar.traineddata).Length -lt 1000000) { throw 'Marathi OCR model download failed.' }
+
+      - name: Build Windows desktop application (unpacked, no EXE installer)
+        run: npx electron-builder --win dir --publish never
+
+      - name: Verify Windows application output
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'release/win-unpacked/KAMGAR HAJERI.exe')) {
+            throw 'Windows desktop application EXE was not produced.'
+          }
+          $app = Get-Item 'release/win-unpacked/KAMGAR HAJERI.exe'
+          if ($app.Length -lt 1000000) {
+            throw "Windows application EXE is unexpectedly small: $($app.Length) bytes"
+          }
+          Write-Host "Windows application build verified: $($app.FullName)"
+          Write-Host "Size: $($app.Length) bytes"
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KAMGAR-HAJERI-Windows-Build
+          path: release/win-unpacked/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,51 @@
+{
+  "name": "kamgar-hajeri",
+  "version": "1.0.0",
+  "description": "KAMGAR HAJERI offline Windows attendance manager",
+  "main": "main.js",
+  "author": "V R Enterprises",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --publish never",
+    "test": "node --test",
+    "test:smoke": "electron . --headless --disable-gpu --no-sandbox --smoke-test"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "better-sqlite3": "^11.8.1",
+    "tesseract.js": "^6.0.1"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "in.vrenterprises.kamgarhajeri",
+    "productName": "KAMGAR HAJERI",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+      "renderer.js",
+      "main.js",
+      "preload.js",
+      "src/assets/**/*",
+      "package.json",
+      "ocr-data/**/*",
+      "src/hrms-core.js"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
