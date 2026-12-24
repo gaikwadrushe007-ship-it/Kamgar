@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{color-scheme:dark;--bg:#070c19;--surface:#111d34;--surface2:#172844;--surface3:#1c3151;--line:#304b70;--line2:#42658f;--text:#f2f6ff;--muted:#9aafd0;--blue:#438dff;--violet:#956bff;--cyan:#42d8e9;--green:#45d7a0;--red:#ff718d;--shadow:0 18px 46px #02071499,0 4px 14px #347cff20;--glow:0 0 24px #438dff25}
+:root{color-scheme:dark;--bg:#070c19;--surface:#111d34;--surface2:#172844;--surface3:#1c3151;--line:#304b70;--line2:#42658f;--text:#f2f6ff;--muted:#9aafd0;--blue:#438dff;--violet:#956bff;--cyan:#42d8e9;--green:#45d7a0;--red:#ff718d;--shadow:0 18px 46px #02071499,0 4px 14px #347cff20;--glow:0 0 24px #438dff25;--app-font-family:Inter,Arial,sans-serif;--app-font-size:14px;--accent-color:#3987ff}
 html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
 body{margin:0;min-height:100vh;font-family:Inter,"Noto Sans Devanagari",Arial,sans-serif;color:var(--text);display:flex;background:radial-gradient(ellipse at 76% -10%,#4359a044,transparent 38%),radial-gradient(ellipse at 4% 90%,#174b7540,transparent 35%),radial-gradient(ellipse at 100% 70%,#50318a20,transparent 32%),linear-gradient(145deg,#070c19 0%,#0b1427 52%,#090f20 100%);background-attachment:fixed}
 button{font-family:inherit}
