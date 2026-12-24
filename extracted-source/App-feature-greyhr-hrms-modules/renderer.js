@@ -818,7 +818,7 @@ function hrmsRender(tab){
   reader.readAsDataURL(file);
  };
  applyAppearanceSettings();
- root.innerHTML += '<div class="panel"><h3>विभाग / प्रभागाचे नाव बदला</h3><form id="renameDepartmentForm" class="formrow"><label>जुने नाव<select name="oldDepartment" required>'+DEPARTMENTS.map(d=>'<option value="'+esc(d)+'">'+esc(d)+'</option>').join('')+'</select></label><label>नवीन नाव<input name="newDepartment" maxlength="80" required></label><button class="secondary">विभागाचे नाव बदला</button></form><p class="muted">नाव बदलताना कर्मचारी, हजेरी आणि सुपरवायझरच्या नोंदीही त्याच विभागाशी जोडलेल्या राहतील.</p></div>';
+ root.insertAdjacentHTML('beforeend','<div class="panel"><h3>विभाग / प्रभागाचे नाव बदला</h3><form id="renameDepartmentForm" class="formrow"><label>जुने नाव<select name="oldDepartment" required>'+DEPARTMENTS.map(d=>'<option value="'+esc(d)+'">'+esc(d)+'</option>').join('')+'</select></label><label>नवीन नाव<input name="newDepartment" maxlength="80" required></label><button class="secondary">विभागाचे नाव बदला</button></form><p class="muted">नाव बदलताना कर्मचारी, हजेरी आणि सुपरवायझरच्या नोंदीही त्याच विभागाशी जोडलेल्या राहतील.</p></div>');
  const renameDepartmentForm=$('renameDepartmentForm');
  if(renameDepartmentForm)renameDepartmentForm.onsubmit=async e=>{
   e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
