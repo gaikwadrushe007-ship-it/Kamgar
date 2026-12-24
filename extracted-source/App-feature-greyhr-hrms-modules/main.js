@@ -192,6 +192,48 @@ async function buildExcel(data, filePath) {
     sheet.getCell(1,1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF172033'}};
     sheet.getRow(1).height = 26;
   }
+  // Keep the attendance sheets unchanged and add a separate employee-data sheet.
+  const dataSheet = workbook.addWorksheet('कर्मचारी डेटा');
+  const dataHeaders = [
+    'कर्मचारी नाव','पद / Designation','मोबाईल नंबर','जन्मतारीख','आधार क्रमांक',
+    'UAN (PF)','ESIC No.','PF No.','विभाग','मासिक पगार','All Days',
+    'Present Days','Absent Days','Half Days','Leave Days','Paid Days'
+  ];
+  dataSheet.addRow(dataHeaders);
+  dataSheet.getRow(1).font = {bold:true,color:{argb:'FFFFFFFF'}};
+  dataSheet.getRow(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF263449'}};
+  dataSheet.views = [{state:'frozen',ySplit:1}];
+  dataSheet.autoFilter = {from:{row:1,column:1},to:{row:1,column:dataHeaders.length}};
+  dataSheet.columns = dataHeaders.map((header,index)=>({header,width:[28,22,18,16,18,18,18,18,22,16,12,14,14,12,12,12][index]}));
+  const dataEmployees = safe.employees
+    .filter(employee => !selectedDepartment || canonicalDepartment(employee.department) === selectedDepartment)
+    .sort((a,b)=>(a.sortOrder??999999)-(b.sortOrder??999999));
+  for (const employee of dataEmployees) {
+    const personRecords = safe.attendance.filter(record =>
+      String(record.date || '').startsWith(requestedMonth) &&
+      canonicalDepartment(record.department) === canonicalDepartment(employee.department) &&
+      sameEmployeeName(record.name, employee.name)
+    );
+    const statusesByDay = new Map();
+    for (const record of personRecords) {
+      const day = Number(String(record.date || '').slice(8,10));
+      if (day >= 1 && day <= daysInMonth) statusesByDay.set(day, record.status);
+    }
+    let presentDays=0, absentDays=0, halfDays=0, leaveDays=0;
+    for (const status of statusesByDay.values()) {
+      if (status === 'Present') presentDays++;
+      else if (status === 'Absent') absentDays++;
+      else if (status === 'Half Day') halfDays++;
+      else if (status === 'Leave') leaveDays++;
+    }
+    dataSheet.addRow([
+      employee.name || '', employee.designation || '', employee.phone || '', employee.dob || '',
+      employee.aadhaar || '', employee.uan || '', employee.esic || employee.esicNo || '',
+      employee.pfNo || employee.pfNumber || '', canonicalDepartment(employee.department),
+      Number(employee.salary || 0), employee.allDays === true ? 'Yes' : 'No',
+      presentDays, absentDays, halfDays, leaveDays, presentDays + (halfDays * 0.5)
+    ]);
+  }
   await workbook.xlsx.writeFile(filePath);
 }
 
