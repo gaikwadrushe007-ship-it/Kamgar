@@ -718,6 +718,20 @@ function hrmsRender(tab){
   const ownAttendance=db.attendance.filter(z=>attendanceMatchesEmployee(z,own)).sort((a,b)=>b.date.localeCompare(a.date));
   const ownPays=h.payroll.filter(z=>z.employeeId===own.id),ownLeaves=h.leaves.filter(z=>z.employeeId===own.id);
   root.innerHTML='<div class="panel"><h2>माझे कर्मचारी पोर्टल</h2><h3>'+esc(own.name)+'</h3><p>पद: '+esc(own.designation||'')+' · विभाग: '+esc(own.department||'')+' · मोबाईल: '+esc(own.phone||'')+'</p><p>जन्मतारीख: '+esc(own.dob||'')+' · पत्ता: '+esc(own.address||'')+'</p><p>मासिक पगार: ₹'+Number(own.salary||0).toLocaleString('en-IN')+'</p></div><div class="panel"><h3>माझी हजेरी</h3>'+tbl(['दिनांक','स्थिती'],ownAttendance.map(z=>'<tr><td>'+esc(z.date)+'</td><td>'+esc(statusMr(z.status))+'</td></tr>'))+'</div><div class="panel"><h3>माझे रजा अर्ज</h3>'+tbl(['प्रकार','कालावधी','स्थिती'],ownLeaves.map(z=>'<tr><td>'+esc(z.type)+'</td><td>'+esc(z.from)+' ते '+esc(z.to)+'</td><td>'+esc(z.status)+'</td></tr>'))+'</div><div class="panel"><h3>माझे पगारपत्रक</h3>'+tbl(['महिना','Gross','PF','ESI','PT','Advance कपात','Net'],ownPays.map(z=>'<tr><td>'+esc(z.month)+'</td><td>₹'+Number(z.gross).toFixed(2)+'</td><td>₹'+Number(z.pf||0).toFixed(2)+'</td><td>₹'+Number(z.esi||0).toFixed(2)+'</td><td>₹'+Number(z.pt||0).toFixed(2)+'</td><td>₹'+Number(z.advanceCut||0).toFixed(2)+'</td><td>₹'+Number(z.net).toFixed(2)+'</td></tr>'))+'</div>';
+  root.innerHTML += '<div class="panel"><h3>नवीन रजा अर्ज</h3><form id="employeeLeaveRequest" class="formrow"><label>रजेचा प्रकार<select name="type"><option>Casual Leave</option><option>Sick Leave</option><option>Paid Leave</option><option>Unpaid Leave</option></select></label><label>सुरुवातीची तारीख<input name="from" type="date" required></label><label>शेवटची तारीख<input name="to" type="date" required></label><label>कारण<input name="reason" maxlength="300" required></label><button class="primary">रजा मंजुरीसाठी पाठवा</button></form><div id="employeeLeaveResult" class="muted"></div></div>';
+  $('employeeLeaveRequest').onsubmit=async e=>{
+   e.preventDefault();
+   const values=Object.fromEntries(new FormData(e.target));
+   const request={id:crypto.randomUUID(),employeeId:own.id,type:values.type,from:values.from,to:values.to,reason:values.reason.trim(),status:'Pending',createdAt:new Date().toISOString()};
+   if(!window.HRMSCore.isValidIsoDate(request.from)||!window.HRMSCore.isValidIsoDate(request.to)||request.to<request.from)return $('employeeLeaveResult').textContent='रजेच्या तारखा तपासा.';
+   if(window.HRMSCore.hasLeaveOverlap(h.leaves,request))return $('employeeLeaveResult').textContent='या कालावधीत आधीच रजा अर्ज आहे किंवा तारीख चुकीची आहे.';
+   request.days=window.HRMSCore.leaveDaysInYear(request.from,request.to,Number(request.from.slice(0,4)));
+   h.leaves.push(request);
+   h.approvals=h.approvals||[];
+   h.approvals.push({id:crypto.randomUUID(),kind:'Leave',employeeId:own.id,refId:request.id,status:'Pending',createdAt:request.createdAt,updatedAt:request.createdAt});
+   await persist();
+   hrmsRender(tab);
+  };
   return;
  }
  root.innerHTML='<div class="panel"><h2>कर्मचारी Self-Service पोर्टल</h2><p class="muted">प्रशासकाने प्रत्येक कर्मचाऱ्यासाठी वैयक्तिक PIN सेट करावा. कर्मचारी स्वतःचे नाव व PIN वापरून स्वतःची माहिती पाहू शकतो.</p><form id="pinForm" class="formrow"><label>कर्मचारी<select name="employeeId" required>'+opts+'</select></label><label>नवीन 4 ते 8 अंकी PIN<input name="pin" type="password" inputmode="numeric" minlength="4" maxlength="8" pattern="[0-9]{4,8}" required></label><button class="primary">कर्मचारी PIN सेट करा</button></form></div><div class="panel"><h3>कर्मचारी लॉगिन</h3><form id="portalLogin" class="formrow"><label>कर्मचारी<select name="employeeId" required>'+opts+'</select></label><label>PIN<input name="pin" type="password" inputmode="numeric" required></label><button class="primary">माझे पोर्टल उघडा</button></form><div id="portalResult"></div></div>';
