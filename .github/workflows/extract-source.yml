@@ -1,0 +1,29 @@
+name: Extract application source
+on:
+  push:
+    paths:
+      - ".github/workflows/extract-source.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Extract source archive
+        run: |
+          mkdir -p extracted-source
+          unzip -o App-feature-greyhr-hrms-modules.zip -d extracted-source
+      - name: Commit extracted source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add extracted-source
+          if git diff --cached --quiet; then
+            echo "No extracted source changes"
+            exit 0
+          fi
+          git commit -m "Extract application source from ZIP"
+          git push
