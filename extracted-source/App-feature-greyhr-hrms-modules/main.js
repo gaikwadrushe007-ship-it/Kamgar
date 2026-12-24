@@ -79,7 +79,7 @@ async function buildExcel(data, filePath) {
       lonavalastaff:'Lonavala Staff', lonavala:'Lonavala Staff', लोणावळा:'Lonavala Staff', लोणावळास्टाफ:'Lonavala Staff',
       c:'C Vibhag',cvibhag:'C Vibhag', czone:'C Vibhag', सीविभाग:'C Vibhag', कप्रभाग:'C Vibhag', कविभाग:'C Vibhag',
       g:'G Vibhag',gvibhag:'G Vibhag', gzone:'G Vibhag', जीविभाग:'G Vibhag', गप्रभाग:'G Vibhag', गविभाग:'G Vibhag',
-      f:'F Vibhag',fvibhag:'F Vibhag', fzone:'F Vibhag', एफविभाग:'F Vibhag', फप्रभाग:'F Vibhag', फविभाग:'F Vibhag',
+      f:'F Vibhag',fvibhag:'F Vibhag', fzone:'F Vibhag', एफविभाग:'F Vibhag', एफप्रभाग:'F Vibhag', फप्रभाग:'F Vibhag', फविभाग:'F Vibhag',
       d:'D Vibhag',dvibhag:'D Vibhag', dzone:'D Vibhag', डीविभाग:'D Vibhag', डप्रभाग:'D Vibhag', डविभाग:'D Vibhag',
       h:'H Vibhag',hvibhag:'H Vibhag', hzone:'H Vibhag', एचविभाग:'H Vibhag', हप्रभाग:'H Vibhag', हविभाग:'H Vibhag',
       विभागनेमलेलानाही:'विभाग नेमलेला नाही', unassigned:'विभाग नेमलेला नाही'
