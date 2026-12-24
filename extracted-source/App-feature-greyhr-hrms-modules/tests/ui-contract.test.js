@@ -5,3 +5,19 @@ test('employee and dashboard controls are wired in the UI',()=>{for(const id of 
 test('WhatsApp import uses roster matching and department assignment for new employees',()=>{const start=html.indexOf('id="import"'),end=html.indexOf('</section>',start);const importView=html.slice(start,end);assert.ok(importView.includes('parseWhatsApp'));assert.ok(importView.includes('importDepartment'));assert.ok(renderer.includes('findEmployeeByName(name,department)'));});
 test('print, export, approvals and self-service handlers are present',()=>{for(const token of ["$('hrReportPrint').onclick","$('hrReportCsv').onclick","$('hrExcel').onclick","$('hrCsv').onclick","window.HRMSCore.transitionApproval","if(activeHrmsUser?.role==='Employee')"])assert.ok(renderer.includes(token),token);});
 test('creator credit is exact and aligned right',()=>{assert.ok(html.includes('Created by VR Enterprises'));assert.ok(css.includes('.creator-credit{display:block'));assert.ok(css.includes('text-align:right'));});
+
+test('company branding and appearance preferences are wired',()=>{
+ assert.ok(html.includes('id="companyName"'));
+ assert.ok(html.includes('id="companyLogo"'));
+ assert.ok(renderer.includes('function applyCompanyBranding()'));
+ assert.ok(renderer.includes('function applyAppearanceSettings()'));
+ assert.ok(renderer.includes('company.logoDataUrl'));
+ assert.ok(css.includes('--app-font-family'));
+ assert.ok(css.includes('body.theme-light'));
+});
+test('employee self-service includes a validated leave request form',()=>{
+ assert.ok(renderer.includes('id="employeeLeaveRequest"'));
+ assert.ok(renderer.includes('window.HRMSCore.hasLeaveOverlap'));
+ assert.ok(renderer.includes("status:'Pending'"));
+ assert.ok(renderer.includes("kind:'Leave'"));
+});
