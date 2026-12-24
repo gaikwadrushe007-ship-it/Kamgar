@@ -24,18 +24,14 @@ jobs:
         with:
           node-version: 22
 
-      - name: Extract and inspect project
+      - name: Select edited application source
         shell: pwsh
         run: |
-          $zip = "App-feature-greyhr-hrms-modules.zip"
-          if (!(Test-Path $zip)) { throw "Project ZIP not found: $zip" }
-          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\kamgar-src" -Force
-          $pkg = Get-ChildItem "$env:RUNNER_TEMP\kamgar-src" -Filter package.json -Recurse | Select-Object -First 1
-          if (!$pkg) { throw "No package.json found in the project ZIP. This project cannot be built with the Node/Electron workflow yet." }
-          "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-          Write-Host "Using project directory: $($pkg.Directory.FullName)"
-          Get-Content $pkg.FullName
-          Get-ChildItem $pkg.Directory.FullName -Force | Select-Object Name, Mode
+          $project = Join-Path $env:GITHUB_WORKSPACE "extracted-source\App-feature-greyhr-hrms-modules"
+          if (!(Test-Path (Join-Path $project "package.json"))) { throw "Edited application source was not found: $project" }
+          "PROJECT_DIR=$project" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Using edited application source: $project"
+          Get-ChildItem $project -Force | Select-Object Name, Mode
 
       - name: Install dependencies
         shell: pwsh
