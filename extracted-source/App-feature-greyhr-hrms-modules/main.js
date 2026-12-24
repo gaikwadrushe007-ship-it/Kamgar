@@ -196,23 +196,30 @@ async function buildExcel(data, filePath) {
   const dataSheet = workbook.addWorksheet('कर्मचारी डेटा');
   const dataHeaders = [
     'कर्मचारी नाव','पद / Designation','मोबाईल नंबर','जन्मतारीख','आधार क्रमांक',
-    'UAN (PF)','ESIC No.','PF No.','विभाग','मासिक पगार','All Days',
-    'Present Days','Absent Days','Half Days','Leave Days','Paid Days'
+    'UAN (PF)','ESIC No.','PF No.','पूर्ण पत्ता','विभाग','Supervisor',
+    'मासिक पगार','All Days','Present Days','Absent Days','Half Days','Leave Days','Paid Days'
   ];
   dataSheet.addRow(dataHeaders);
   dataSheet.getRow(1).font = {bold:true,color:{argb:'FFFFFFFF'}};
   dataSheet.getRow(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF263449'}};
   dataSheet.views = [{state:'frozen',ySplit:1}];
   dataSheet.autoFilter = {from:{row:1,column:1},to:{row:1,column:dataHeaders.length}};
-  dataSheet.columns = dataHeaders.map((header,index)=>({header,width:[28,22,18,16,18,18,18,18,22,16,12,14,14,12,12,12][index]}));
+  dataSheet.columns = dataHeaders.map((header,index)=>({header,width:[28,22,18,16,18,18,18,18,42,22,24,16,12,14,14,12,12,12][index]}));
   const dataEmployees = safe.employees
     .filter(employee => !selectedDepartment || canonicalDepartment(employee.department) === selectedDepartment)
     .sort((a,b)=>(a.sortOrder??999999)-(b.sortOrder??999999));
+  const employeeNameKeyCounts = new Map();
   for (const employee of dataEmployees) {
+    const key=canonicalDepartmentKey(employee.department)+'|'+HRMSCore.employeeNameKey(employee.name);
+    employeeNameKeyCounts.set(key,(employeeNameKeyCounts.get(key)||0)+1);
+  }
+  for (const employee of dataEmployees) {
+    const employeeKey=canonicalDepartmentKey(employee.department)+'|'+HRMSCore.employeeNameKey(employee.name);
     const personRecords = safe.attendance.filter(record =>
       String(record.date || '').startsWith(requestedMonth) &&
       canonicalDepartment(record.department) === canonicalDepartment(employee.department) &&
-      sameEmployeeName(record.name, employee.name)
+      (normalizePersonName(record.name)===normalizePersonName(employee.name) ||
+       (employeeNameKeyCounts.get(employeeKey)===1 && sameEmployeeName(record.name, employee.name)))
     );
     const statusesByDay = new Map();
     for (const record of personRecords) {
@@ -229,9 +236,10 @@ async function buildExcel(data, filePath) {
     dataSheet.addRow([
       employee.name || '', employee.designation || '', employee.phone || '', employee.dob || '',
       employee.aadhaar || '', employee.uan || '', employee.esic || employee.esicNo || '',
-      employee.pfNo || employee.pfNumber || '', canonicalDepartment(employee.department),
-      Number(employee.salary || 0), employee.allDays === true ? 'Yes' : 'No',
-      presentDays, absentDays, halfDays, leaveDays, presentDays + (halfDays * 0.5)
+      employee.pfNo || employee.pfNumber || '', employee.address || '', canonicalDepartment(employee.department),
+      employee.supervisorName || employee.supervisor || '', Number(employee.salary || 0),
+      employee.allDays === true ? 'Yes' : 'No', presentDays, absentDays, halfDays, leaveDays,
+      presentDays + (halfDays * 0.5)
     ]);
   }
   await workbook.xlsx.writeFile(filePath);
