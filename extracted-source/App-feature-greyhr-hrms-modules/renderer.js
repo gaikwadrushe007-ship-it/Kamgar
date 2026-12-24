@@ -767,7 +767,7 @@ function hrmsRender(tab){
   root.innerHTML='<div class="panel"><h2>माझे कर्मचारी पोर्टल</h2><h3>'+esc(own.name)+'</h3><p>पद: '+esc(own.designation||'')+' · विभाग: '+esc(own.department||'')+' · मोबाईल: '+esc(own.phone||'')+'</p><p>जन्मतारीख: '+esc(own.dob||'')+' · पत्ता: '+esc(own.address||'')+'</p><p>मासिक पगार: ₹'+Number(own.salary||0).toLocaleString('en-IN')+'</p></div><div class="panel"><h3>माझी हजेरी</h3>'+tbl(['दिनांक','स्थिती'],ownAttendance.map(z=>'<tr><td>'+esc(z.date)+'</td><td>'+esc(statusMr(z.status))+'</td></tr>'))+'</div><div class="panel"><h3>माझे रजा अर्ज</h3>'+tbl(['प्रकार','कालावधी','स्थिती'],ownLeaves.map(z=>'<tr><td>'+esc(z.type)+'</td><td>'+esc(z.from)+' ते '+esc(z.to)+'</td><td>'+esc(z.status)+'</td></tr>'))+'</div><div class="panel"><h3>माझे पगारपत्रक</h3>'+tbl(['महिना','Gross','PF','ESI','PT','Advance कपात','Net'],ownPays.map(z=>'<tr><td>'+esc(z.month)+'</td><td>₹'+Number(z.gross).toFixed(2)+'</td><td>₹'+Number(z.pf||0).toFixed(2)+'</td><td>₹'+Number(z.esi||0).toFixed(2)+'</td><td>₹'+Number(z.pt||0).toFixed(2)+'</td><td>₹'+Number(z.advanceCut||0).toFixed(2)+'</td><td>₹'+Number(z.net).toFixed(2)+'</td></tr>'))+'</div>';
   const monthlyAttendance=new Map();
   for(const record of ownAttendance){
-   const month=String(record.date||'').slice(0,7);if(!/^\\d{4}-\\d{2}$/.test(month))continue;
+   const month=String(record.date||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(month))continue;
    const row=monthlyAttendance.get(month)||{present:0,absent:0,half:0,leave:0};
    if(record.status==='Present')row.present++;
    else if(record.status==='Absent')row.absent++;
