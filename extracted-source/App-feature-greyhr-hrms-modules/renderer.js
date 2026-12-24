@@ -270,7 +270,7 @@ function render() {
   const chartEnd=new Date(today+'T00:00:00');
   const chartDays=Array.from({length:7},(_,index)=>{const date=new Date(chartEnd);date.setDate(date.getDate()-(6-index));return date.toISOString().slice(0,10);});
   const chartValues=chartDays.map(date=>{
-    const rows=departmentTodays.filter(row=>row.date===date);
+    const rows=db.attendance.filter(row=>row.date===date&&(!selectedDepartment||canonicalDepartmentName(row.department||'')===canonicalDepartmentName(selectedDepartment)));
     return {date,present:rows.filter(row=>row.status==='Present').length,absent:rows.filter(row=>row.status==='Absent').length};
   });
   const chartMax=Math.max(1,...chartValues.flatMap(value=>[value.present,value.absent]));
