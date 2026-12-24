@@ -209,7 +209,26 @@ function supervisorOptions(employee) {
   if(employee.isSupervisor) return '<option value="'+esc(employee.id)+'" selected>स्वतः सुपरवायझर</option>';
   return '<option value="">टीम निवडा</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(employee.supervisorId===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
+function applyAppearanceSettings() {
+  const settings=db?.hrms?.company?.appearance||{},root=document.documentElement;
+  const family=settings.fontFamily||'Inter,Arial,sans-serif';
+  const size=Math.max(12,Math.min(20,Number(settings.fontSize)||14));
+  const accent=/^#[0-9a-f]{6}$/i.test(settings.accentColor||'')?settings.accentColor:'#3987ff';
+  document.body.classList.toggle('theme-light',settings.theme==='light');
+  root.style.setProperty('--app-font-family',family);
+  root.style.setProperty('--app-font-size',size+'px');
+  root.style.setProperty('--accent-color',accent);
+}
+function applyCompanyBranding() {
+  const company=db?.hrms?.company||{};
+  const name=String(company.name||'').trim();
+  const nameNode=$('companyName'),logoNode=$('companyLogo');
+  if(nameNode)nameNode.textContent=name||'KAMGAR HAJERI';
+  if(logoNode&&company.logoDataUrl)logoNode.src=company.logoDataUrl;
+  else if(logoNode)logoNode.src='src/assets/vr-enterprises.jpg';
+}
 function render() {
+  applyCompanyBranding();
   DEPARTMENTS = [...new Set([...DEFAULT_DEPARTMENTS, ...((db?.hrms?.company?.departments)||[]).map(canonicalDepartmentName), ...(db?.employees || []).map(e => canonicalDepartmentName(e.department || ''))].map(canonicalDepartmentName))];
   if (db?.hrms?.company) db.hrms.company.departments = [...new Set((db.hrms.company.departments || []).map(canonicalDepartmentName))].filter(d => !DEFAULT_DEPARTMENTS.includes(d));
   const todays = db.attendance.filter(a => a.date === today);
@@ -748,6 +767,29 @@ function hrmsRender(tab){
  }else if(tab==='settings'){
  const x=h.company, users=h.users||(h.users=[]);
  root.innerHTML='<div class="panel"><h2>कंपनी प्रोफाइल व नियम</h2><form id="hrForm" class="formrow"><label>कंपनीचे नाव<input name="name" value="'+esc(x.name||'')+'" required></label><label>पत्ता<input name="address" value="'+esc(x.address||'')+'"></label><label>ई-मेल<input name="email" type="email" value="'+esc(x.email||'')+'"></label><label>फोन<input name="phone" value="'+esc(x.phone||'')+'"></label><label>GSTIN / नोंदणी क्रमांक<input name="gstin" value="'+esc(x.gstin||'')+'"></label><label>आर्थिक वर्ष<input name="financialYear" value="'+esc(x.financialYear||'')+'"></label><label>PF दर (%)<input name="pfRate" type="number" min="0" max="100" step=".01" value="'+Number(x.pfRate??12)+'"></label><label>ESI दर (%)<input name="esiRate" type="number" min="0" max="100" step=".01" value="'+Number(x.esiRate??0)+'"></label><label>PT ₹<input name="pt" type="number" min="0" value="'+Number(x.pt||0)+'"></label><label>मासिक कामाचे तास<input name="monthlyHours" type="number" min="1" value="'+Number(x.monthlyHours||208)+'"></label><label>ओव्हरटाइम गुणक<input name="overtimeMultiplier" type="number" min="1" step=".1" value="'+Number(x.overtimeMultiplier||1.5)+'"></label><button class="primary">कंपनी सेटिंग जतन</button></form></div><div class="panel"><h3>विभाग व्यवस्थापन</h3><form id="deptForm" class="formrow"><label>नवीन विभागाचे नाव<input name="department" required></label><button class="primary">विभाग जोडा</button></form>'+tbl(['विभाग'],DEPARTMENTS.map(d=>'<tr><td>'+esc(d)+'</td></tr>'))+'</div><div class="panel"><h3>सॉफ्टवेअर वापरकर्ते व भूमिका</h3><p class="muted">भूमिकेनुसार HRMS मॉड्यूल व मुख्य स्क्रीनचा प्रवेश नियंत्रित केला जातो. वापरकर्त्याला आवश्यक तेवढाच प्रवेश द्या.</p><form id="userForm" class="formrow"><label>वापरकर्त्याचे नाव<input name="name" required></label><label>Login ID<input name="username" required></label><label>भूमिका<select name="role"><option>Admin</option><option>HR</option><option>Manager</option><option>Employee</option></select></label><label>Password<input name="password" type="password" minlength="8" required></label><label>जोडलेला कर्मचारी (Employee भूमिकेसाठी)<select name="employeeId"><option value="">कर्मचारी निवडा</option>'+opts+'</select></label><button class="primary">वापरकर्ता जोडा</button></form>'+tbl(['नाव','Login ID','भूमिका','स्थिती','कृती'],users.map((u,i)=>'<tr><td>'+esc(u.name)+'</td><td>'+esc(u.username)+'</td><td>'+esc(u.role)+'</td><td>'+esc(u.active===false?'Inactive':'Active')+'</td><td><button type="button" class="secondary" data-user-toggle="'+i+'">'+(u.active===false?'सक्रिय करा':'बंद करा')+'</button></td></tr>'))+'</div>';
+ root.innerHTML += '<div class="panel"><h3>कंपनीचा लोगो</h3><form id="companyLogoForm" class="formrow"><label>लोगो निवडा<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required></label><button class="secondary">लोगो जतन करा</button></form></div><div class="panel"><h3>ॲप दिसण्याच्या सेटिंग्ज</h3><form id="appearanceForm" class="formrow"><label>Font निवडा<select name="fontFamily"><option value="Inter,Arial,sans-serif">Inter</option><option value="Arial,sans-serif">Arial</option><option value="Mukta,Arial,sans-serif">Mukta</option><option value="Noto Sans Devanagari,Arial,sans-serif">Noto Sans Devanagari</option><option value="Tiro Devanagari Marathi,serif">Tiro Devanagari Marathi</option></select></label><label>Font Size<input name="fontSize" type="range" min="12" max="20" step="1" value="14"></label><label>Theme<select name="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label><label>मुख्य रंग<input name="accentColor" type="color" value="#3987ff"></label><button class="primary">दिसण्याच्या सेटिंग्ज जतन करा</button></form></div>';
+ root.innerHTML += addition;
+ const appearance=h.company.appearance||{};
+ const appearanceForm=$('appearanceForm');
+ if(appearanceForm){
+  appearanceForm.elements.fontFamily.value=appearance.fontFamily||'Inter,Arial,sans-serif';
+  appearanceForm.elements.fontSize.value=String(appearance.fontSize||14);
+  appearanceForm.elements.theme.value=appearance.theme||'dark';
+  appearanceForm.elements.accentColor.value=appearance.accentColor||'#3987ff';
+  appearanceForm.onsubmit=async e=>{
+   e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
+   h.company.appearance={fontFamily:v.fontFamily,fontSize:Number(v.fontSize),theme:v.theme,accentColor:v.accentColor};
+   applyAppearanceSettings();await persist();hrmsRender(tab);
+  };
+ }
+ const logoForm=$('companyLogoForm');
+ if(logoForm)logoForm.onsubmit=async e=>{
+  e.preventDefault();const file=logoForm.elements.logo.files[0];if(!file)return;
+  if(file.size>2*1024*1024)return alert('लोगो फाईल 2 MB पेक्षा लहान असावी.');
+  const reader=new FileReader();reader.onload=async()=>{h.company.logoDataUrl=String(reader.result||'');await persist();applyCompanyBranding();hrmsRender(tab);};
+  reader.readAsDataURL(file);
+ };
+ applyAppearanceSettings();
  $('hrForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));['pfRate','esiRate','pt','monthlyHours','overtimeMultiplier'].forEach(k=>v[k]=Number(v[k]));v.departments=x.departments||[];h.company=v;await persist();hrmsRender(tab);};
  $('deptForm').onsubmit=async e=>{e.preventDefault();const d=new FormData(e.target).get('department').trim();if(!d)return;const canonical=canonicalDepartmentName(d);if(DEPARTMENTS.some(v=>canonicalDepartmentName(v)===canonical))return alert('हा विभाग आधीच आहे.');h.company.departments=[...new Set([...(h.company.departments||[]).map(canonicalDepartmentName),canonical])];DEPARTMENTS=[...new Set([...DEPARTMENTS,canonical])];fillDepartmentSelects();await persist();hrmsRender(tab);};
  $('userForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.role==='Employee'&&!v.employeeId)return alert('Employee भूमिकेसाठी कर्मचारी नोंद जोडणे आवश्यक आहे.');if(users.some(u=>u.username.toLowerCase()===v.username.toLowerCase()))return alert('हा Login ID आधीच वापरात आहे.');const password=v.password;delete v.password;const salt=crypto.randomUUID();const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+password));const passwordHash=[...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');users.push({...v,passwordSalt:salt,passwordHash,id:crypto.randomUUID(),active:true,createdAt:new Date().toISOString()});await persist();hrmsRender(tab);};
