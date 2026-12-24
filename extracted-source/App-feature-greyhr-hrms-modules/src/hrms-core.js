@@ -9,7 +9,7 @@ function canonicalDepartmentKey(value){
   lonavala:'lonavala',lonavalastaff:'lonavala','लोणावळा':'lonavala','लोणावळास्टाफ':'lonavala',
   cvibhag:'c',czone:'c','सीविभाग':'c','कविभाग':'c','कप्रभाग':'c','cविभाग':'c',
   gvibhag:'g',gzone:'g','जीविभाग':'g','गविभाग':'g','गप्रभाग':'g','gविभाग':'g',
-  fvibhag:'f',fzone:'f','एफविभाग':'f','फविभाग':'f','fविभाग':'f',
+  fvibhag:'f',fzone:'f','एफविभाग':'f','एफप्रभाग':'f','फप्रभाग':'f','फविभाग':'f','fविभाग':'f',
   dvibhag:'d',dzone:'d','डीविभाग':'d','डविभाग':'d','dविभाग':'d',
   hvibhag:'h',hzone:'h','एचविभाग':'h','हविभाग':'h','hविभाग':'h',
   unassigned:'unassigned','विभागनेमलेलानाही':'unassigned'

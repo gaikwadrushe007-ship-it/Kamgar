@@ -101,6 +101,9 @@ test('payroll rejects advance deductions above available balance', () => {
 });
 
 test('custom department names are preserved instead of becoming unassigned', () => {
+  assert.equal(api.canonicalDepartmentName('F प्रभाग'), 'F Vibhag');
+  assert.equal(api.canonicalDepartmentName('एफ प्रभाग'), 'F Vibhag');
+  assert.equal(api.canonicalDepartmentName('फ प्रभाग'), 'F Vibhag');
   assert.equal(api.canonicalDepartmentName('Warehouse Night Shift'), 'Warehouse Night Shift');
   assert.equal(api.canonicalDepartmentName(''), 'विभाग नेमलेला नाही');
 });
