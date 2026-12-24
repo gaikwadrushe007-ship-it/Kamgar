@@ -229,6 +229,7 @@ function applyCompanyBranding() {
 }
 function render() {
   applyCompanyBranding();
+  applyAppearanceSettings();
   DEPARTMENTS = [...new Set([...DEFAULT_DEPARTMENTS, ...((db?.hrms?.company?.departments)||[]).map(canonicalDepartmentName), ...(db?.employees || []).map(e => canonicalDepartmentName(e.department || ''))].map(canonicalDepartmentName))];
   if (db?.hrms?.company) db.hrms.company.departments = [...new Set((db.hrms.company.departments || []).map(canonicalDepartmentName))].filter(d => !DEFAULT_DEPARTMENTS.includes(d));
   const todays = db.attendance.filter(a => a.date === today);
@@ -790,7 +791,20 @@ function hrmsRender(tab){
   reader.readAsDataURL(file);
  };
  applyAppearanceSettings();
- $('hrForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));['pfRate','esiRate','pt','monthlyHours','overtimeMultiplier'].forEach(k=>v[k]=Number(v[k]));v.departments=x.departments||[];h.company=v;await persist();hrmsRender(tab);};
+ root.innerHTML += '<div class="panel"><h3>विभाग / प्रभागाचे नाव बदला</h3><form id="renameDepartmentForm" class="formrow"><label>जुने नाव<select name="oldDepartment" required>'+DEPARTMENTS.map(d=>'<option value="'+esc(d)+'">'+esc(d)+'</option>').join('')+'</select></label><label>नवीन नाव<input name="newDepartment" maxlength="80" required></label><button class="secondary">विभागाचे नाव बदला</button></form><p class="muted">नाव बदलताना कर्मचारी, हजेरी आणि सुपरवायझरच्या नोंदीही त्याच विभागाशी जोडलेल्या राहतील.</p></div>';
+ const renameDepartmentForm=$('renameDepartmentForm');
+ if(renameDepartmentForm)renameDepartmentForm.onsubmit=async e=>{
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
+  const oldName=canonicalDepartmentName(v.oldDepartment),newName=canonicalDepartmentName(v.newDepartment);
+  if(!newName||oldName===newName)return alert('नवीन विभागाचे वेगळे नाव द्या.');
+  if(DEPARTMENTS.some(d=>canonicalDepartmentName(d)===newName))return alert('या नावाचा विभाग आधीच उपलब्ध आहे.');
+  db.employees.forEach(employee=>{if(canonicalDepartmentName(employee.department)===oldName)employee.department=newName;});
+  db.attendance.forEach(record=>{if(canonicalDepartmentName(record.department)===oldName)record.department=newName;});
+  (db.supervisors||[]).forEach(supervisor=>{if(canonicalDepartmentName(supervisor.department)===oldName)supervisor.department=newName;});
+  h.company.departments=[...new Set([...(h.company.departments||[]).map(d=>canonicalDepartmentName(d)===oldName?newName:canonicalDepartmentName(d))])];
+  await persist();render();hrmsRender(tab);
+ };
+ $('hrForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));['pfRate','esiRate','pt','monthlyHours','overtimeMultiplier'].forEach(k=>v[k]=Number(v[k]));v.departments=x.departments||[];h.company={...x,...v};await persist();applyCompanyBranding();applyAppearanceSettings();hrmsRender(tab);};
  $('deptForm').onsubmit=async e=>{e.preventDefault();const d=new FormData(e.target).get('department').trim();if(!d)return;const canonical=canonicalDepartmentName(d);if(DEPARTMENTS.some(v=>canonicalDepartmentName(v)===canonical))return alert('हा विभाग आधीच आहे.');h.company.departments=[...new Set([...(h.company.departments||[]).map(canonicalDepartmentName),canonical])];DEPARTMENTS=[...new Set([...DEPARTMENTS,canonical])];fillDepartmentSelects();await persist();hrmsRender(tab);};
  $('userForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.role==='Employee'&&!v.employeeId)return alert('Employee भूमिकेसाठी कर्मचारी नोंद जोडणे आवश्यक आहे.');if(users.some(u=>u.username.toLowerCase()===v.username.toLowerCase()))return alert('हा Login ID आधीच वापरात आहे.');const password=v.password;delete v.password;const salt=crypto.randomUUID();const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+password));const passwordHash=[...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');users.push({...v,passwordSalt:salt,passwordHash,id:crypto.randomUUID(),active:true,createdAt:new Date().toISOString()});await persist();hrmsRender(tab);};
  root.querySelectorAll('[data-user-toggle]').forEach(btn=>btn.onclick=async()=>{const user=users[+btn.dataset.userToggle];if(!user)return;if(activeHrmsUser?.id===user.id)return alert('सध्या लॉगिन असलेला वापरकर्ता बंद करता येणार नाही.');if(user.role==='Admin'&&user.active!==false&&users.filter(x=>x.role==='Admin'&&x.active!==false).length<=1)return alert('शेवटचा सक्रिय Admin बंद करता येणार नाही.');user.active=user.active===false;await persist();hrmsRender(tab);});
