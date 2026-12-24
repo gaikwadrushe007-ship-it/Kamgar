@@ -112,3 +112,17 @@ img,canvas,svg{max-width:100%}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
 }
+
+/* User-configurable appearance preferences */
+body{font-family:var(--app-font-family);font-size:var(--app-font-size)}
+.primary{background:linear-gradient(110deg,var(--accent-color),#7656ed)}
+.nav.active,.nav:hover{border-color:color-mix(in srgb,var(--accent-color) 42%,transparent);box-shadow:inset 3px 0 var(--accent-color),0 0 22px color-mix(in srgb,var(--accent-color) 18%,transparent)}
+body.theme-light{--bg:#f3f6fb;--panel:#ffffff;--line:#d6deea;--muted:#52647c;--text:#172337;color-scheme:light;background:#f3f6fb;color:#172337}
+body.theme-light .sidebar{background:#e8eef7;border-color:#cbd6e5;box-shadow:4px 0 18px #1d355714}
+body.theme-light .app-brand,body.theme-light .brand-copy strong,body.theme-light h1,body.theme-light h2,body.theme-light td{color:#172337}
+body.theme-light .brand-copy span,body.theme-light .sidebar .nav{color:#52647c}
+body.theme-light .stats article,body.theme-light .panel{background:#fff;border-color:#d6deea;box-shadow:0 5px 18px #1d355710}
+body.theme-light input,body.theme-light select,body.theme-light textarea{background:#fff;color:#172337;border-color:#c5d0df}
+body.theme-light th{background:#e9eff7;color:#34445c}
+body.theme-light td{border-color:#e2e8f0}
+body.theme-light .empty{background:#f8fafd;color:#52647c}
