@@ -62,6 +62,19 @@ jobs:
             npm install
           }
 
+      - name: Validate JavaScript syntax
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          node --check main.js
+          node --check preload.js
+          node --check renderer.js
+          node --check src/hrms-core.js
+          node --check test/hrms-core.test.js
+          node --check tests/attendance-core.test.js
+          node --check tests/ui-contract.test.js
+          node --check "$env:GITHUB_WORKSPACE/.github/scripts/apply-kamgar-fixes.js"
+
       - name: Run project tests
         shell: pwsh
         run: |
