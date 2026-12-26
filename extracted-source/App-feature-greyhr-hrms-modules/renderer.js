@@ -1,5 +1,18 @@
 let db;
 let activeHrmsUser=null;
+function reportAppError(error,context='अॅप त्रुटी'){
+ const message=String(error?.message||error||'अज्ञात त्रुटी').slice(0,500);
+ console.error('[Kamgar Hajeri]',context,error);
+ let panel=document.getElementById('appRuntimeError');
+ if(!panel){
+  panel=document.createElement('div');panel.id='appRuntimeError';
+  panel.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:100000;background:#5b1d26;color:#fff;border:1px solid #ff8792;border-radius:10px;padding:12px 16px;font:14px/1.5 sans-serif;box-shadow:0 8px 28px #0008';
+  document.body.appendChild(panel);
+ }
+ panel.textContent=context+': '+message;
+}
+window.addEventListener('error',event=>reportAppError(event.error||event.message,'JavaScript त्रुटी'));
+window.addEventListener('unhandledrejection',event=>reportAppError(event.reason,'अपूर्ण प्रक्रिया'));
 const APP_ZOOM_KEY='kamgar-hajeri-zoom-factor';
 let appZoomFactor=(()=>{const value=Number(localStorage.getItem(APP_ZOOM_KEY));return Number.isFinite(value)&&value>0?Math.min(1.5,Math.max(.75,value)):1;})();
 async function applyAppZoom(nextFactor){
@@ -208,8 +221,12 @@ function show(view, hrTab) {
   });
   const titles={dashboard:'डॅशबोर्ड',attendance:'हजेरी नोंद',employees:'कर्मचारी',import:'WhatsApp आयात',hrms:'HR व्यवस्थापन'};
   $('pageTitle').textContent = hrTab === 'payroll' ? 'पगार' : hrTab === 'settings' ? 'सेटिंग' : titles[view];
-  render();
-  if(view==='hrms' && hrTab) hrmsRender(hrTab);
+  try {
+    render();
+    if(view==='hrms' && hrTab) hrmsRender(hrTab);
+  } catch(error) {
+    reportAppError(error,'स्क्रीन उघडली, पण माहिती दाखवताना त्रुटी आली');
+  }
 }
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => show(b.dataset.view,b.dataset.hrTab||''));
 document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => show(b.dataset.goto));
@@ -637,7 +654,10 @@ $('restoreBtn').onclick = async () => {
   hrmsInit();
   $('attDate').value = today; $('importDate').value = today; render();
   window.__APP_READY=true;
-})();
+})().catch(error=>{
+  window.__APP_READY=false;
+  reportAppError(error,'अॅप सुरू करताना त्रुटी');
+});
 
 // GreyHR-inspired offline HRMS extension
 function applyCompanyBranding(){
