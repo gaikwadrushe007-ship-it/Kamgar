@@ -68,6 +68,14 @@ jobs:
           Set-Location $env:PROJECT_DIR
           npm test
 
+      - name: Run Electron smoke test
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          $pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
+          if (!$pkg.scripts.'test:smoke') { throw "No Electron smoke-test script found." }
+          npm run test:smoke
+
       - name: Build Windows installer
         shell: pwsh
         run: |
