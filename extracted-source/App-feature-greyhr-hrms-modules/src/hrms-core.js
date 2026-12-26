@@ -101,7 +101,7 @@ function parseAadhaarOcrText(rawText){
  return {name,aadhaar,mobile,dob,address};
 }
 function calculatePayroll(input){
- const x={...input},fields=['monthDays','paidDays','gross','overtimeHours','overtimePay','pfWage','pfRate','pf','esi','esiRate','pt','oldAdvance','advance','advanceCut','other'];
+ const x={...input},fields=['monthDays','paidDays','gross','overtimeHours','overtimePay','basicDa','pfAllowances','pfWage','pfRate','pf','esi','esiRate','pt','oldAdvance','advance','advanceCut','other'];
  for(const key of fields){x[key]=Number(x[key]||0);if(!Number.isFinite(x[key])||x[key]<0)return {error:'पगारातील रक्कम किंवा दिवस योग्य नाहीत.'};}
  if(!x.employeeId||!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(x.month||''))return {error:'कर्मचारी आणि पगाराचा महिना निवडा.'};
  if(x.paidDays>x.monthDays)return {error:'पगाराचे दिवस एकूण दिवसांपेक्षा जास्त असू शकत नाहीत.'};
