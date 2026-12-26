@@ -18,7 +18,12 @@ test('employee template download matches the employee Excel import columns',()=>
  assert.ok(html.includes('id="downloadEmployeeTemplate"'));
  assert.ok(renderer.includes('attendanceAPI.downloadEmployeeTemplate'));
  assert.ok(main.includes("ipcMain.handle('employees:templateExcel'"));
- assert.ok(main.includes('EMPLOYEE_EXCEL_HEADERS'));\n assert.ok(main.includes('Name of theEmployees'));\n assert.ok(main.includes('Monthly Gross A'));\n assert.ok(main.includes('Prabhag'));\n assert.ok(main.includes('ESIC Gross Wages'));\n assert.ok(main.includes('31'));
+ assert.ok(main.includes('EMPLOYEE_EXCEL_HEADERS'));
+ assert.ok(main.includes('Name of theEmployees'));
+ assert.ok(main.includes('Monthly Gross A'));
+ assert.ok(main.includes('Prabhag'));
+ assert.ok(main.includes('ESIC Gross Wages'));
+ assert.ok(main.includes('31'));
 });
 test('zoom is available through Ctrl+wheel and persistent settings controls',()=>{
  assert.ok(renderer.includes('event.ctrlKey'));
