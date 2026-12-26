@@ -68,6 +68,12 @@ jobs:
           Set-Location $env:PROJECT_DIR
           npm test
 
+      - name: Rebuild native modules for Electron
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          npx electron-builder install-app-deps
+
       - name: Run Electron smoke test
         timeout-minutes: 2
         shell: pwsh
