@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('attendanceAPI', {
   read: () => ipcRenderer.invoke('db:read'),
+  setZoom: (factor) => ipcRenderer.invoke('window:setZoom', factor),
+  downloadEmployeeTemplate: () => ipcRenderer.invoke('employees:templateExcel'),
   save: (data) => ipcRenderer.invoke('db:save', data),
   backup: () => ipcRenderer.invoke('db:backup'),
   backupSnapshot: (data) => ipcRenderer.invoke('db:backupSnapshot', data),
