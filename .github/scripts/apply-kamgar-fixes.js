@@ -13,7 +13,7 @@ if (!main.includes('const EMPLOYEE_EXCEL_HEADERS')) {
   main = main.replace("const HRMSCore = require('./src/hrms-core');", "const HRMSCore = require('./src/hrms-core');\nconst EMPLOYEE_EXCEL_HEADERS = "+JSON.stringify(headers)+";");
 }
 if (!main.includes("ipcMain.handle('employees:sampleExcel'")) {
-  const sampleHandler = String.raw\`  ipcMain.handle('employees:sampleExcel', async () => {
+  const sampleHandler = String.raw`  ipcMain.handle('employees:sampleExcel', async () => {
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'KAMGAR HAJERI';
     const sheet = workbook.addWorksheet('Employee Register');
@@ -29,7 +29,7 @@ if (!main.includes("ipcMain.handle('employees:sampleExcel'")) {
     return {canceled:false,filePath:result.filePath};
   });
 
-\`;
+`;
   const marker = "  ipcMain.handle('employees:templateExcel'";
   const fallback = "  ipcMain.handle('employees:exportExcel'";
   if(main.includes(marker)) main=main.replace(marker,sampleHandler+marker);
@@ -78,7 +78,7 @@ core=core.replace("office:'office',officestaff:'office','ऑफिस':'office',
 write('src/hrms-core.js',core);
 
 let css=read('styles.css');
-const cssPatch=String.raw\`
+const cssPatch=String.raw`
 /* Responsive layout completion for compact Windows displays */
 .stats article{padding:clamp(14px,1.4vw,21px)}
 .quick-actions{padding:clamp(14px,1.4vw,21px)}
@@ -92,7 +92,7 @@ const cssPatch=String.raw\`
 @media(min-width:1600px){main{padding-inline:clamp(38px,3vw,64px)}#dashboard:not(.hidden){gap:20px}.panel,.stats article{border-radius:20px}}
 @media(max-height:700px) and (min-width:761px){.sidebar{padding-top:15px;padding-bottom:13px}.brand-lockup{padding-bottom:12px}.app-brand{padding-bottom:15px}.sidebar nav{gap:5px}.nav{padding-block:10px}main{padding-top:16px}header{margin-bottom:15px;padding-bottom:12px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-\`;
+`;
 if(!css.includes('Responsive layout completion for compact Windows displays')) css+='\n'+cssPatch;
 write('styles.css',css);
 
