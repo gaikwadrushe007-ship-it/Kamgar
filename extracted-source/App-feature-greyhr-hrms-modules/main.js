@@ -72,7 +72,7 @@ async function buildExcel(data, filePath) {
   const [year, month] = requestedMonth.split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const canonicalDepartment = value => {
-    const key = String(value || '').normalize('NFKC').trim().toLocaleLowerCase('mr-IN').replace(/[\\p{P}\\p{S}\\s]+/gu, '');
+    const key = String(value || '').normalize('NFKC').trim().toLocaleLowerCase('mr-IN').replace(/[\p{P}\p{S}\\s]+/gu, '');
     const aliases = {
       office:'Office',officestaff:'Office',ऑफिस:'Office',ऑफिसस्टाफ:'Office',
       lonavala:'Lonavala',lonavalastaff:'Lonavala',लोणावळा:'Lonavala',लोणावळास्टाफ:'Lonavala',
@@ -357,7 +357,7 @@ app.whenReady().then(() => {
     if (result.canceled || !result.filePaths[0]) return [];
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(result.filePaths[0]);
-    const norm = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('en-IN').replace(/[\\p{P}\\p{S}\\s]+/gu,'');
+    const norm = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('en-IN').replace(/[\p{P}\p{S}\\s]+/gu,'');
     const aliases={
       name:['name','employeename','nameoftheemployees','कामगाराचेनाव','कामगाराचेपूर्णनाव','नाव'],
       department:['zone','department','dept','विभाग','झोन','prabhag'],
@@ -372,18 +372,17 @@ app.whenReady().then(() => {
     for(const candidate of workbook.worksheets){
       for(let r=1;r<=Math.min(candidate.rowCount,15);r++){
         const values=candidate.getRow(r).values.map(norm);
-        if(aliases.name.includes(values.find(x=>aliases.name.includes(x))) &&
-           values.some(x=>aliases.department.includes(x)) && values.some(x=>aliases.salary.includes(x))){
+        if(values.some(x=>aliases.name.includes(x)) && values.some(x=>aliases.department.includes(x)) && values.some(x=>aliases.salary.includes(x))){
           sheet=candidate;headerRow=r;headers=values;break;
         }
       }
       if(sheet)break;
     }
     if(!sheet)return {employees:[],supervisors:[],error:'नाव, Prabhag/विभाग आणि पगार ही शीर्षके असलेली शीट सापडली नाही.'};
-    const findCol=key=>headers.findIndex(x=>aliases[key].includes(x))+1;
+    const findCol=key=>headers.findIndex(x=>aliases[key].includes(x));
     const nameCol=findCol('name'),deptCol=findCol('department'),salaryCol=findCol('salary');
-    const uanCol=findCol('uan')-1,designationCol=findCol('designation')-1,phoneCol=findCol('phone')-1;
-    const dobCol=findCol('dob')-1,aadhaarCol=findCol('aadhaar')-1,addressCol=findCol('address')-1,allDaysCol=findCol('allDays')-1;
+    const uanCol=findCol('uan'),designationCol=findCol('designation'),phoneCol=findCol('phone');
+    const dobCol=findCol('dob'),aadhaarCol=findCol('aadhaar'),addressCol=findCol('address'),allDaysCol=findCol('allDays');
     const firstDataRow=headerRow+1;
     const sourceFieldMap=[
       ['Sr No','srNo'],['Name of theEmployees','sourceName'],['Designation/Type of work done','sourceDesignation'],
@@ -399,7 +398,7 @@ app.whenReady().then(() => {
       ['ESIC Payable Days','esicPayableDays'],['ESIC Gross Wages','esicGrossWages'],['Original','original'],
       ['Salary Given','salaryGiven'],['Difference (+/-)','difference']
     ];
-    const sourceColumns=sourceFieldMap.map(([label,key])=>({key,column:headers.findIndex(x=>x===norm(label))+1}));
+    const sourceColumns=sourceFieldMap.map(([label,key])=>({key,column:headers.findIndex(x=>x===norm(label))}));
     const rows=[];
     const hasDarkRowFill = row => {
       let dark=false;
@@ -427,7 +426,7 @@ app.whenReady().then(() => {
       const rawSalary=row.getCell(salaryCol).value;
       const salary=typeof rawSalary==='number'?rawSalary:Number(String(row.getCell(salaryCol).text||'').replace(/[^0-9.]/g,''));
       const sourceData=Object.fromEntries(sourceColumns.filter(x=>x.column>0).map(x=>[x.key,row.getCell(x.column).value instanceof Date?row.getCell(x.column).value.toISOString().slice(0,10):row.getCell(x.column).value??'']));
-      rows.push({name:supervisor?supervisor.name:name,designation:designationCol>=0?String(row.getCell(designationCol).text||'').trim():(sourceData.sourceDesignation||''),phone:phoneCol>=0?String(row.getCell(phoneCol).text||'').trim():'',dob:dobCol>=0?(row.getCell(dobCol).value instanceof Date?[row.getCell(dobCol).value.getFullYear(),String(row.getCell(dobCol).value.getMonth()+1).padStart(2,'0'),String(row.getCell(dobCol).value.getDate()).padStart(2,'0')].join('-'):String(row.getCell(dobCol).text||'').trim()):'',aadhaar:aadhaarCol>=0?String(row.getCell(aadhaarCol).text||'').replace(/\\D/g,'').slice(0,12):'',address:addressCol>=0?String(row.getCell(addressCol).text||'').trim():'',department,salary:Number.isFinite(salary)?salary:0,uan:uanCol>=0?String(row.getCell(uanCol).text||'').replace(/\\D/g,'').slice(0,12):String(sourceData.sourceUan||'').replace(/\\D/g,'').slice(0,12),sourceData,sortOrder:r,supervisorId:supervisor?supervisor.id:(activeDepartment===department?activeSupervisor:null),isSupervisor:!!supervisor,allDays:!supervisor&&(allDaysCol>=0?['yes','true','1','होय'].includes(norm(row.getCell(allDaysCol).text)):hasDarkRowFill(row))});
+      rows.push({name:supervisor?supervisor.name:name,designation:designationCol>=0?String(row.getCell(designationCol).text||'').trim():(sourceData.sourceDesignation||''),phone:phoneCol>=0?String(row.getCell(phoneCol).text||'').trim():'',dob:dobCol>=0?(row.getCell(dobCol).value instanceof Date?[row.getCell(dobCol).value.getFullYear(),String(row.getCell(dobCol).value.getMonth()+1).padStart(2,'0'),String(row.getCell(dobCol).value.getDate()).padStart(2,'0')].join('-'):String(row.getCell(dobCol).text||'').trim()):'',aadhaar:aadhaarCol>=0?String(row.getCell(aadhaarCol).text||'').replace(/\D/g,'').slice(0,12):'',address:addressCol>=0?String(row.getCell(addressCol).text||'').trim():'',department,salary:Number.isFinite(salary)?salary:0,uan:uanCol>=0?String(row.getCell(uanCol).text||'').replace(/\D/g,'').slice(0,12):String(sourceData.sourceUan||'').replace(/\D/g,'').slice(0,12),sourceData,sortOrder:r,supervisorId:supervisor?supervisor.id:(activeDepartment===department?activeSupervisor:null),isSupervisor:!!supervisor,allDays:!supervisor&&(allDaysCol>=0?['yes','true','1','होय'].includes(norm(row.getCell(allDaysCol).text)):hasDarkRowFill(row))});
     }
     const latest=new Map();
     for(const row of rows){
