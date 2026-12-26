@@ -1,5 +1,15 @@
 let db;
 let activeHrmsUser=null;
+const APP_ZOOM_KEY='kamgar-hajeri-zoom-factor';
+let appZoomFactor=(()=>{const value=Number(localStorage.getItem(APP_ZOOM_KEY));return Number.isFinite(value)&&value>0?Math.min(1.5,Math.max(.75,value)):1;})();
+async function applyAppZoom(nextFactor){
+ appZoomFactor=Math.min(1.5,Math.max(.75,Number(nextFactor)||1));
+ localStorage.setItem(APP_ZOOM_KEY,String(appZoomFactor));
+ await window.attendanceAPI.setZoom(appZoomFactor);
+ const label=document.getElementById('zoomValue');if(label)label.textContent=Math.round(appZoomFactor*100)+'%';
+}
+document.addEventListener('wheel',event=>{if(!event.ctrlKey)return;event.preventDefault();void applyAppZoom(appZoomFactor+(event.deltaY<0?.05:-.05));},{passive:false});
+void applyAppZoom(appZoomFactor);
 const HRMS_ROLE_ACCESS={Admin:{views:['dashboard','employees','attendance','import','hrms'],tabs:['payroll','leave','shift','approval','reports','time','self','settings']},HR:{views:['dashboard','employees','attendance','import','hrms'],tabs:['payroll','leave','shift','approval','reports','time','self']},Manager:{views:['dashboard','attendance','employees','hrms'],tabs:['leave','approval','reports','time','self']},Employee:{views:['hrms'],tabs:['self']}};
 const DEFAULT_DEPARTMENTS = ['Office Staff','Lonavala Staff','C Vibhag','G Vibhag','F Vibhag','D Vibhag','H Vibhag','विभाग नेमलेला नाही'];
 let DEPARTMENTS = [...DEFAULT_DEPARTMENTS];
@@ -188,15 +198,20 @@ const localDate = (d = new Date()) => {
 const today = localDate();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function persist() { await window.attendanceAPI.save(db); render(); }
-function show(view) {
+function show(view, hrTab) {
   if(activeHrmsUser && !(HRMS_ROLE_ACCESS[activeHrmsUser.role]?.views||[]).includes(view)) return alert('तुमच्या भूमिकेला या विभागाची परवानगी नाही.');
   document.querySelectorAll('.view').forEach(x => x.classList.add('hidden'));
   $(view).classList.remove('hidden');
-  document.querySelectorAll('.nav').forEach(x => x.classList.toggle('active', x.dataset.view === view));
-  $('pageTitle').textContent = ({dashboard:'डॅशबोर्ड',attendance:'हजेरी नोंद',employees:'कर्मचारी',import:'WhatsApp आयात',hrms:'HR व्यवस्थापन'})[view];
+  document.querySelectorAll('.nav').forEach(x => {
+    const active = x.dataset.view === view && (view !== 'hrms' || (hrTab ? x.dataset.hrTab === hrTab : !x.dataset.hrTab));
+    x.classList.toggle('active', active);
+  });
+  const titles={dashboard:'डॅशबोर्ड',attendance:'हजेरी नोंद',employees:'कर्मचारी',import:'WhatsApp आयात',hrms:'HR व्यवस्थापन'};
+  $('pageTitle').textContent = hrTab === 'payroll' ? 'पगार' : hrTab === 'settings' ? 'सेटिंग' : titles[view];
   render();
+  if(view==='hrms' && hrTab) hrmsRender(hrTab);
 }
-document.querySelectorAll('.nav').forEach(b => b.onclick = () => show(b.dataset.view));
+document.querySelectorAll('.nav').forEach(b => b.onclick = () => show(b.dataset.view,b.dataset.hrTab||''));
 document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => show(b.dataset.goto));
 function table(headers, rows) {
   return rows.length
@@ -545,6 +560,12 @@ $('parseWhatsApp').onclick = async () => {
 $('filterDate').onchange = render;
 $('dashboardDepartment').onchange = render;
 $('employeeListDepartment').onchange = render;
+$('downloadEmployeeTemplate').onclick = async () => {
+  try {
+    const result = await window.attendanceAPI.downloadEmployeeTemplate();
+    $('employeeExportResult').textContent = result.canceled ? 'नमुना Excel डाउनलोड रद्द केले.' : 'नमुना Excel फाईल जतन झाली. त्याच कॉलममध्ये माहिती भरून Excel अपडेट आयात करा.';
+  } catch (error) { alert('नमुना Excel तयार करता आला नाही: ' + (error.message || 'अज्ञात त्रुटी')); }
+};
 $('exportEmployeeExcel').onclick = async () => {
   const department = $('employeeListDepartment').value;
   if (!department) return alert('Excel डाउनलोड करण्यासाठी आधी विभाग निवडा.');
@@ -614,7 +635,7 @@ function hrmsInit(){
  if(nav&&!document.querySelector('[data-view="hrms"]')){
   const b=document.createElement('button');b.className='nav';b.dataset.view='hrms';b.textContent='▣ HR व्यवस्थापन';nav.appendChild(b);b.onclick=()=>show('hrms');
  }
- if(!$('hrms')){const s=document.createElement('section');s.id='hrms';s.className='view hidden';s.innerHTML='<div class="panel"><h2>HR व्यवस्थापन</h2><div class="actions" id="hrTabs"><button class="secondary" data-hr="payroll">पगार</button><button class="secondary" data-hr="leave">रजा</button><button class="secondary" data-hr="shift">शिफ्ट</button><button class="secondary" data-hr="approval">मंजुरी</button><button class="secondary" data-hr="reports">रिपोर्ट</button><button class="secondary" data-hr="time">ओव्हरटाइम / सुट्ट्या</button><button class="secondary" data-hr="self">कर्मचारी पोर्टल</button><button class="secondary" data-hr="settings">कंपनी सेटअप</button></div></div><div id="hrContent"></div>';document.querySelector('main').insertBefore(s,document.querySelector('footer'));}
+ if(!$('hrms')){const s=document.createElement('section');s.id='hrms';s.className='view hidden';s.innerHTML='<div class="panel"><h2>HR व्यवस्थापन</h2><div class="actions" id="hrTabs"><button class="secondary" data-hr="payroll">पगार</button><button class="secondary" data-hr="leave">रजा</button><button class="secondary" data-hr="shift">शिफ्ट</button><button class="secondary" data-hr="approval">मंजुरी</button><button class="secondary" data-hr="reports">रिपोर्ट</button><button class="secondary" data-hr="time">ओव्हरटाइम / सुट्ट्या</button><button class="secondary" data-hr="self">कर्मचारी पोर्टल</button><button class="secondary" data-hr="settings">⚙ सेटिंग</button></div></div><div id="hrContent"></div>';document.querySelector('main').insertBefore(s,document.querySelector('footer'));}
  document.querySelectorAll('[data-hr]').forEach(b=>b.onclick=()=>{if(activeHrmsUser&&!(HRMS_ROLE_ACCESS[activeHrmsUser.role]?.tabs||[]).includes(b.dataset.hr))return alert('या HRMS मॉड्यूलची परवानगी नाही.');hrmsRender(b.dataset.hr);});
  if(!document.getElementById('hrmsLoginGate')&&db.hrms.users?.length){
   const gate=document.createElement('div');gate.id='hrmsLoginGate';gate.style.cssText='position:fixed;inset:0;z-index:99999;background:#080d1b;display:flex;align-items:center;justify-content:center;padding:24px';
@@ -629,7 +650,7 @@ function hrmsInit(){
 }
 function applyHrmsPermissions(){
  const role=activeHrmsUser?.role||'Admin', access=HRMS_ROLE_ACCESS[role]||HRMS_ROLE_ACCESS.Employee;
- document.querySelectorAll('.sidebar .nav').forEach(b=>{b.style.display=access.views.includes(b.dataset.view)?'':'none';});
+ document.querySelectorAll('.sidebar .nav').forEach(b=>{const viewAllowed=access.views.includes(b.dataset.view);const tabAllowed=!b.dataset.hrTab||access.tabs.includes(b.dataset.hrTab);b.style.display=viewAllowed&&tabAllowed?'':'none';});
  document.querySelectorAll('[data-hr]').forEach(b=>{b.style.display=access.tabs.includes(b.dataset.hr)?'':'none';});
 }
 function calculatePayroll(input){ return window.HRMSCore.calculatePayroll(input); }
@@ -719,7 +740,10 @@ function hrmsRender(tab){
  root.querySelectorAll('[data-holiday]').forEach(btn=>btn.onclick=async()=>{h.holidays.splice(+btn.dataset.holiday,1);await persist();hrmsRender(tab);});
  }else if(tab==='settings'){
  const x=h.company, users=h.users||(h.users=[]);
- root.innerHTML='<div class="panel"><h2>कंपनी प्रोफाइल व नियम</h2><form id="hrForm" class="formrow"><label>कंपनीचे नाव<input name="name" value="'+esc(x.name||'')+'" required></label><label>पत्ता<input name="address" value="'+esc(x.address||'')+'"></label><label>ई-मेल<input name="email" type="email" value="'+esc(x.email||'')+'"></label><label>फोन<input name="phone" value="'+esc(x.phone||'')+'"></label><label>GSTIN / नोंदणी क्रमांक<input name="gstin" value="'+esc(x.gstin||'')+'"></label><label>आर्थिक वर्ष<input name="financialYear" value="'+esc(x.financialYear||'')+'"></label><label>PF दर (%)<input name="pfRate" type="number" min="0" max="100" step=".01" value="'+Number(x.pfRate??12)+'"></label><label>ESI दर (%)<input name="esiRate" type="number" min="0" max="100" step=".01" value="'+Number(x.esiRate??0)+'"></label><label>PT ₹<input name="pt" type="number" min="0" value="'+Number(x.pt||0)+'"></label><label>मासिक कामाचे तास<input name="monthlyHours" type="number" min="1" value="'+Number(x.monthlyHours||208)+'"></label><label>ओव्हरटाइम गुणक<input name="overtimeMultiplier" type="number" min="1" step=".1" value="'+Number(x.overtimeMultiplier||1.5)+'"></label><button class="primary">कंपनी सेटिंग जतन</button></form></div><div class="panel"><h3>विभाग व्यवस्थापन</h3><form id="deptForm" class="formrow"><label>नवीन विभागाचे नाव<input name="department" required></label><button class="primary">विभाग जोडा</button></form>'+tbl(['विभाग'],DEPARTMENTS.map(d=>'<tr><td>'+esc(d)+'</td></tr>'))+'</div><div class="panel"><h3>सॉफ्टवेअर वापरकर्ते व भूमिका</h3><p class="muted">भूमिकेनुसार HRMS मॉड्यूल व मुख्य स्क्रीनचा प्रवेश नियंत्रित केला जातो. वापरकर्त्याला आवश्यक तेवढाच प्रवेश द्या.</p><form id="userForm" class="formrow"><label>वापरकर्त्याचे नाव<input name="name" required></label><label>Login ID<input name="username" required></label><label>भूमिका<select name="role"><option>Admin</option><option>HR</option><option>Manager</option><option>Employee</option></select></label><label>Password<input name="password" type="password" minlength="8" required></label><label>जोडलेला कर्मचारी (Employee भूमिकेसाठी)<select name="employeeId"><option value="">कर्मचारी निवडा</option>'+opts+'</select></label><button class="primary">वापरकर्ता जोडा</button></form>'+tbl(['नाव','Login ID','भूमिका','स्थिती','कृती'],users.map((u,i)=>'<tr><td>'+esc(u.name)+'</td><td>'+esc(u.username)+'</td><td>'+esc(u.role)+'</td><td>'+esc(u.active===false?'Inactive':'Active')+'</td><td><button type="button" class="secondary" data-user-toggle="'+i+'">'+(u.active===false?'सक्रिय करा':'बंद करा')+'</button></td></tr>'))+'</div>';
+ root.innerHTML='<div class="panel zoom-settings"><div class="panelhead"><h2>स्क्रीन झूम</h2><strong id="zoomValue" class="zoom-value">'+Math.round(appZoomFactor*100)+'%</strong></div><p class="muted">Ctrl + माऊस स्क्रोल किंवा खालील बटणे वापरून स्क्रीन मोठी / लहान करा.</p><div class="actions zoom-controls"><button type="button" id="zoomOutBtn" class="secondary">− Zoom Out</button><button type="button" id="zoomResetBtn" class="secondary">100% Reset</button><button type="button" id="zoomInBtn" class="primary">+ Zoom In</button></div></div><div class="panel"><h2>कंपनी प्रोफाइल व नियम</h2><form id="hrForm" class="formrow"><label>कंपनीचे नाव<input name="name" value="'+esc(x.name||'')+'" required></label><label>पत्ता<input name="address" value="'+esc(x.address||'')+'"></label><label>ई-मेल<input name="email" type="email" value="'+esc(x.email||'')+'"></label><label>फोन<input name="phone" value="'+esc(x.phone||'')+'"></label><label>GSTIN / नोंदणी क्रमांक<input name="gstin" value="'+esc(x.gstin||'')+'"></label><label>आर्थिक वर्ष<input name="financialYear" value="'+esc(x.financialYear||'')+'"></label><label>PF दर (%)<input name="pfRate" type="number" min="0" max="100" step=".01" value="'+Number(x.pfRate??12)+'"></label><label>ESI दर (%)<input name="esiRate" type="number" min="0" max="100" step=".01" value="'+Number(x.esiRate??0)+'"></label><label>PT ₹<input name="pt" type="number" min="0" value="'+Number(x.pt||0)+'"></label><label>मासिक कामाचे तास<input name="monthlyHours" type="number" min="1" value="'+Number(x.monthlyHours||208)+'"></label><label>ओव्हरटाइम गुणक<input name="overtimeMultiplier" type="number" min="1" step=".1" value="'+Number(x.overtimeMultiplier||1.5)+'"></label><button class="primary">कंपनी सेटिंग जतन</button></form></div><div class="panel"><h3>विभाग व्यवस्थापन</h3><form id="deptForm" class="formrow"><label>नवीन विभागाचे नाव<input name="department" required></label><button class="primary">विभाग जोडा</button></form>'+tbl(['विभाग'],DEPARTMENTS.map(d=>'<tr><td>'+esc(d)+'</td></tr>'))+'</div><div class="panel"><h3>सॉफ्टवेअर वापरकर्ते व भूमिका</h3><p class="muted">भूमिकेनुसार HRMS मॉड्यूल व मुख्य स्क्रीनचा प्रवेश नियंत्रित केला जातो. वापरकर्त्याला आवश्यक तेवढाच प्रवेश द्या.</p><form id="userForm" class="formrow"><label>वापरकर्त्याचे नाव<input name="name" required></label><label>Login ID<input name="username" required></label><label>भूमिका<select name="role"><option>Admin</option><option>HR</option><option>Manager</option><option>Employee</option></select></label><label>Password<input name="password" type="password" minlength="8" required></label><label>जोडलेला कर्मचारी (Employee भूमिकेसाठी)<select name="employeeId"><option value="">कर्मचारी निवडा</option>'+opts+'</select></label><button class="primary">वापरकर्ता जोडा</button></form>'+tbl(['नाव','Login ID','भूमिका','स्थिती','कृती'],users.map((u,i)=>'<tr><td>'+esc(u.name)+'</td><td>'+esc(u.username)+'</td><td>'+esc(u.role)+'</td><td>'+esc(u.active===false?'Inactive':'Active')+'</td><td><button type="button" class="secondary" data-user-toggle="'+i+'">'+(u.active===false?'सक्रिय करा':'बंद करा')+'</button></td></tr>'))+'</div>';
+ $('zoomOutBtn').onclick=()=>void applyAppZoom(appZoomFactor-.05);
+ $('zoomInBtn').onclick=()=>void applyAppZoom(appZoomFactor+.05);
+ $('zoomResetBtn').onclick=()=>void applyAppZoom(1);
  $('hrForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));['pfRate','esiRate','pt','monthlyHours','overtimeMultiplier'].forEach(k=>v[k]=Number(v[k]));v.departments=x.departments||[];h.company=v;await persist();hrmsRender(tab);};
  $('deptForm').onsubmit=async e=>{e.preventDefault();const d=new FormData(e.target).get('department').trim();if(!d)return;if(DEPARTMENTS.some(v=>v.toLocaleLowerCase()===d.toLocaleLowerCase()))return alert('हा विभाग आधीच आहे.');h.company.departments=[...(h.company.departments||[]),d];DEPARTMENTS=[...new Set([...DEPARTMENTS,d])];fillDepartmentSelects();await persist();hrmsRender(tab);};
  $('userForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.role==='Employee'&&!v.employeeId)return alert('Employee भूमिकेसाठी कर्मचारी नोंद जोडणे आवश्यक आहे.');if(users.some(u=>u.username.toLowerCase()===v.username.toLowerCase()))return alert('हा Login ID आधीच वापरात आहे.');const password=v.password;delete v.password;const salt=crypto.randomUUID();const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+password));const passwordHash=[...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');users.push({...v,passwordSalt:salt,passwordHash,id:crypto.randomUUID(),active:true,createdAt:new Date().toISOString()});await persist();hrmsRender(tab);};
