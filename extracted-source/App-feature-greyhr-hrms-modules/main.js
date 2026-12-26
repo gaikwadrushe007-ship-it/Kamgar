@@ -72,21 +72,21 @@ async function buildExcel(data, filePath) {
   const [year, month] = requestedMonth.split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const canonicalDepartment = value => {
-    const key = String(value || '').normalize('NFKC').trim().toLocaleLowerCase('mr-IN').replace(/[\p{P}\p{S}\s]+/gu, '');
+    const key = String(value || '').normalize('NFKC').trim().toLocaleLowerCase('mr-IN').replace(/[\\p{P}\\p{S}\\s]+/gu, '');
     const aliases = {
-      officestaff:'Office Staff', office:'Office Staff', ऑफिस:'Office Staff', ऑफिसस्टाफ:'Office Staff',
-      lonavalastaff:'Lonavala Staff', lonavala:'Lonavala Staff', लोणावळा:'Lonavala Staff', लोणावळास्टाफ:'Lonavala Staff',
-      c:'C Vibhag', cvibhag:'C Vibhag', czone:'C Vibhag', सीविभाग:'C Vibhag', कविभाग:'C Vibhag', कविभाग:'C Vibhag',
-      g:'G Vibhag', gvibhag:'G Vibhag', gzone:'G Vibhag', जीविभाग:'G Vibhag', गविभाग:'G Vibhag', गविभाग:'G Vibhag',
-      f:'F Vibhag', fvibhag:'F Vibhag', fzone:'F Vibhag', एफविभाग:'F Vibhag', फविभाग:'F Vibhag', फविभाग:'F Vibhाग',
-      d:'D Vibhag', dvibhag:'D Vibhag', dzone:'D Vibhag', डीविभाग:'D Vibhag', डविभाग:'D Vibhag', डविभाग:'D Vibhag',
-      h:'H Vibhag', hvibhag:'H Vibhag', hzone:'H Vibhag', एचविभाग:'H Vibhag', हविभाग:'H Vibhag', हविभाग:'H Vibhag',
-      विभागनेमलेलानाही:'विभाग नेमलेला नाही', unassigned:'विभाग नेमलेला नाही'
+      office:'Office',officestaff:'Office',ऑफिस:'Office',ऑफिसस्टाफ:'Office',
+      lonavala:'Lonavala',lonavalastaff:'Lonavala',लोणावळा:'Lonavala',लोणावळास्टाफ:'Lonavala',
+      c:'C',cvibhag:'C',czone:'C',सी:'C',सीविभाग:'C',क:'C',कविभाग:'C',कप्रभाग:'C',cविभाग:'C',
+      d:'D',dvibhag:'D',dzone:'D',डी:'D',डीविभाग:'D',ड:'D',डविभाग:'D',डप्रभाग:'D',dविभाग:'D',
+      f:'F',fvibhag:'F',fzone:'F',एफ:'F',एफविभाग:'F',फ:'F',फविभाग:'F',फप्रभाग:'F',fविभाग:'F',
+      g:'G',gvibhag:'G',gzone:'G',जी:'G',जीविभाग:'G',ग:'G',गविभाग:'G',गप्रभाग:'G',gविभाग:'G',
+      h:'H',hvibhag:'H',hzone:'H',एच:'H',एचविभाग:'H',ह:'H',हविभाग:'H',हप्रभाग:'H',hविभाग:'H',
+      विभागनेमलेलानाही:'विभाग नेमलेला नाही',unassigned:'विभाग नेमलेला नाही'
     };
     return aliases[key] || String(value || '').trim() || 'विभाग नेमलेला नाही';
   };
   const selectedDepartment = data.departmentFilter ? canonicalDepartment(data.departmentFilter) : '';
-  const preferredDepartments = ['Office Staff','Lonavala Staff','C Vibhag','D Vibhag','F Vibhag','G Vibhag','H Vibhag','विभाग नेमलेला नाही'];
+  const preferredDepartments = ['Office','Lonavala','C','D','F','G','H','विभाग नेमलेला नाही'];
   const allDepartments = [...new Set([
     ...safe.employees.map(e => canonicalDepartment(e.department)),
     ...safe.attendance.filter(a => String(a.date || '').startsWith(requestedMonth)).map(a => canonicalDepartment(a.department))
