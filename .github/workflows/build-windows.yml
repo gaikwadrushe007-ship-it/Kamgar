@@ -69,6 +69,7 @@ jobs:
           npm test
 
       - name: Run Electron smoke test
+        timeout-minutes: 2
         shell: pwsh
         run: |
           Set-Location $env:PROJECT_DIR
