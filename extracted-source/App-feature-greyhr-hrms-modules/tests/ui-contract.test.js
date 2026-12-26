@@ -34,3 +34,21 @@ test('main navigation exposes direct salary and settings screens',()=>{
  assert.ok(html.includes('data-hr-tab="settings"'));
  assert.ok(renderer.includes("hrmsRender(hrTab)"));
 });
+
+test('salary slip prints as a half-page A4 with a stamp area and no employee photo',()=>{
+ assert.ok(renderer.includes('@page{size:A4 portrait;margin:0}'));
+ assert.ok(renderer.includes('.slip{height:143mm'));
+ assert.ok(renderer.includes('class="stamp"'));
+ assert.ok(renderer.includes('class="sign"'));
+});
+test('company branding comes from saved company profile',()=>{
+ assert.ok(html.includes('id="companyBrandName"'));
+ assert.ok(html.includes('id="companyBrandLogo"'));
+ assert.ok(!html.includes('src="src/assets/vr-enterprises.jpg"'));
+ assert.ok(renderer.includes('function applyCompanyBranding()'));
+ assert.ok(renderer.includes('name="logo" type="file"'));
+});
+test('dashboard shows monthly department P A HD and total days',()=>{
+ assert.ok(html.includes('id="dashboardMonthlySummary"'));
+ assert.ok(renderer.includes("table(['कर्मचारी','विभाग','P','A','HD','Total Days']"));
+});
