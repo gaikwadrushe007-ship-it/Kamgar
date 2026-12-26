@@ -1,0 +1,28 @@
+name: Inspect QA source ZIP
+
+on:
+  push:
+    branches:
+      - inspect/qa-zip-37col
+    paths:
+      - ".github/workflows/inspect-qa-zip.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect archive contents and 37-column implementation
+        shell: bash
+        run: |
+          echo "=== ZIP CONTENTS ==="
+          unzip -l App-feature-greyhr-hrms-modules.zip | head -60
+          mkdir -p /tmp/qa-zip
+          unzip -q App-feature-greyhr-hrms-modules.zip -d /tmp/qa-zip
+          echo "=== FILES ==="
+          find /tmp/qa-zip -maxdepth 3 -type f | head -60
+          echo "=== 37 COLUMN MARKERS ==="
+          grep -RniE 'length:37|UAN No\.|ESIC No\.|Additional Field' /tmp/qa-zip | head -80 || true
