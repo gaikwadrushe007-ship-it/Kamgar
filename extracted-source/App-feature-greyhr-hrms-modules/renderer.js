@@ -11,25 +11,25 @@ async function applyAppZoom(nextFactor){
 document.addEventListener('wheel',event=>{if(!event.ctrlKey)return;event.preventDefault();void applyAppZoom(appZoomFactor+(event.deltaY<0?.05:-.05));},{passive:false});
 void applyAppZoom(appZoomFactor);
 const HRMS_ROLE_ACCESS={Admin:{views:['dashboard','employees','attendance','import','hrms'],tabs:['payroll','leave','shift','approval','reports','time','self','settings']},HR:{views:['dashboard','employees','attendance','import','hrms'],tabs:['payroll','leave','shift','approval','reports','time','self']},Manager:{views:['dashboard','attendance','employees','hrms'],tabs:['leave','approval','reports','time','self']},Employee:{views:['hrms'],tabs:['self']}};
-const DEFAULT_DEPARTMENTS = ['Office Staff','Lonavala Staff','C Vibhag','G Vibhag','F Vibhag','D Vibhag','H Vibhag','विभाग नेमलेला नाही'];
+const DEFAULT_DEPARTMENTS = ['Office','Lonavala','C','D','F','G','H','विभाग नेमलेला नाही'];
 let DEPARTMENTS = [...DEFAULT_DEPARTMENTS];
 const DEFAULT_SUPERVISORS = [
-  {id:'sup-jagdish-pagare',name:'Jagdish Pagare',department:'Lonavala Staff',sortOrder:0},
-  {id:'sup-shivkumar-chandaliya',name:'Shivkumar Chandaliya',department:'C Vibhag',sortOrder:1},
-  {id:'sup-dipak-godse',name:'Dipak Godse',department:'C Vibhag',sortOrder:2},
-  {id:'sup-dipak-shendge',name:'Dipak Shendge',department:'D Vibhag',sortOrder:3},
-  {id:'sup-akash-sajjan',name:'Akash Sajjan',aliases:['Aakash Sajjan'],department:'D Vibhag',sortOrder:4},
-  {id:'sup-swapnil-bhandare',name:'Swapnil Bhandare',department:'D Vibhag',sortOrder:5},
-  {id:'sup-namdev-waghmare',name:'Namdev Waghmare',department:'F Vibhag',sortOrder:6},
-  {id:'sup-prashant-jagtap',name:'Prashant Jagtap',department:'G Vibhag',sortOrder:7},
-  {id:'sup-dinesh-waghmare',name:'Dinesh Waghmare',department:'G Vibhag',sortOrder:8},
-  {id:'sup-karan-choure',name:'Karan Choure',department:'G Vibhag',sortOrder:9},
-  {id:'sup-atul-shinde',name:'Atul Shinde',department:'G Vibhag',sortOrder:10},
-  {id:'sup-ravi-adagale',name:'Ravi Adagale',department:'H Vibhag',sortOrder:11},
-  {id:'sup-rohidas-pawar',name:'Rohidas Pawar',department:'H Vibhag',sortOrder:12},
-  {id:'sup-aadesh-chitnis',name:'Aadesh Chitnis',department:'H Vibhag',sortOrder:13},
-  {id:'sup-dayanand-kamble',name:'Dayanand Kamble',department:'H Vibhag',sortOrder:14},
-  {id:'sup-sandip-bhosale',name:'Sandip Bhosale',department:'H Vibhag',sortOrder:15}
+  {id:'sup-jagdish-pagare',name:'Jagdish Pagare',department:'Lonavala',sortOrder:0},
+  {id:'sup-shivkumar-chandaliya',name:'Shivkumar Chandaliya',department:'C',sortOrder:1},
+  {id:'sup-dipak-godse',name:'Dipak Godse',department:'C',sortOrder:2},
+  {id:'sup-dipak-shendge',name:'Dipak Shendge',department:'D',sortOrder:3},
+  {id:'sup-akash-sajjan',name:'Akash Sajjan',aliases:['Aakash Sajjan'],department:'D',sortOrder:4},
+  {id:'sup-swapnil-bhandare',name:'Swapnil Bhandare',department:'D',sortOrder:5},
+  {id:'sup-namdev-waghmare',name:'Namdev Waghmare',department:'F',sortOrder:6},
+  {id:'sup-prashant-jagtap',name:'Prashant Jagtap',department:'G',sortOrder:7},
+  {id:'sup-dinesh-waghmare',name:'Dinesh Waghmare',department:'G',sortOrder:8},
+  {id:'sup-karan-choure',name:'Karan Choure',department:'G',sortOrder:9},
+  {id:'sup-atul-shinde',name:'Atul Shinde',department:'G',sortOrder:10},
+  {id:'sup-ravi-adagale',name:'Ravi Adagale',department:'H',sortOrder:11},
+  {id:'sup-rohidas-pawar',name:'Rohidas Pawar',department:'H',sortOrder:12},
+  {id:'sup-aadesh-chitnis',name:'Aadesh Chitnis',department:'H',sortOrder:13},
+  {id:'sup-dayanand-kamble',name:'Dayanand Kamble',department:'H',sortOrder:14},
+  {id:'sup-sandip-bhosale',name:'Sandip Bhosale',department:'H',sortOrder:15}
 ];
 function fillDepartmentSelects() {
   const ids = ['empDepartment','attDepartment','importDepartment','dashboardDepartment','employeeListDepartment'];
@@ -57,14 +57,14 @@ function firstLastNameKey(value) {
 function canonicalDepartmentName(value) {
   const key = normalizePersonName(value);
   const aliases = {
-    [normalizePersonName('Office Staff')]:'Office Staff',[normalizePersonName('Office')]:'Office Staff',[normalizePersonName('ऑफिस')]:'Office Staff',[normalizePersonName('ऑफिस स्टाफ')]:'Office Staff',
-    [normalizePersonName('Lonavala Staff')]:'Lonavala Staff',[normalizePersonName('Lonavala')]:'Lonavala Staff',[normalizePersonName('लोणावळा')]:'Lonavala Staff',[normalizePersonName('लोणावळा स्टाफ')]:'Lonavala Staff',
-    [normalizePersonName('C Vibhag')]:'C Vibhag',[normalizePersonName('C Zone')]:'C Vibhag',[normalizePersonName('C')]:'C Vibhag',[normalizePersonName('सी विभाग')]:'C Vibhag',[normalizePersonName('क प्रभाग')]:'C Vibhag',[normalizePersonName('क विभाग')]:'C Vibhag',
-    [normalizePersonName('G Vibhag')]:'G Vibhag',[normalizePersonName('G Zone')]:'G Vibhag',[normalizePersonName('G')]:'G Vibhag',[normalizePersonName('जी विभाग')]:'G Vibhag',[normalizePersonName('ग प्रभाग')]:'G Vibhag',[normalizePersonName('ग विभाग')]:'G Vibhag',
-    [normalizePersonName('F Vibhag')]:'F Vibhag',[normalizePersonName('F Zone')]:'F Vibhag',[normalizePersonName('F')]:'F Vibhag',[normalizePersonName('एफ विभाग')]:'F Vibhag',[normalizePersonName('फ प्रभाग')]:'F Vibhag',[normalizePersonName('फ विभाग')]:'F Vibhag',
-    [normalizePersonName('D Vibhag')]:'D Vibhag',[normalizePersonName('D Zone')]:'D Vibhag',[normalizePersonName('D')]:'D Vibhag',[normalizePersonName('डी विभाग')]:'D Vibhag',[normalizePersonName('ड प्रभाग')]:'D Vibhag',[normalizePersonName('ड विभाग')]:'D Vibhag',
-    [normalizePersonName('H Vibhag')]:'H Vibhag',[normalizePersonName('H Zone')]:'H Vibhag',[normalizePersonName('H')]:'H Vibhag',[normalizePersonName('एच विभाग')]:'H Vibhag',[normalizePersonName('ह प्रभाग')]:'H Vibhag',[normalizePersonName('ह विभाग')]:'H Vibhag',
-    [normalizePersonName('विभाग नेमलेला नाही')]:'विभाग नेमलेला नाही',[normalizePersonName('Unassigned')]:'विभाग नेमलेला नाही'
+    office:'Office',officestaff:'Office','ऑफिस':'Office','ऑफिसस्टाफ':'Office',
+    lonavala:'Lonavala',lonavalastaff:'Lonavala','लोणावळा':'Lonavala','लोणावळास्टाफ':'Lonavala',
+    c:'C',cvibhag:'C',czone:'C','सी':'C','सीविभाग':'C','क':'C','कविभाग':'C','कप्रभाग':'C','cविभाग':'C',
+    d:'D',dvibhag:'D',dzone:'D','डी':'D','डीविभाग':'D','ड':'D','डविभाग':'D','डप्रभाग':'D','dविभाग':'D',
+    f:'F',fvibhag:'F',fzone:'F','एफ':'F','एफविभाग':'F','फ':'F','फविभाग':'F','फप्रभाग':'F','fविभाग':'F',
+    g:'G',gvibhag:'G',gzone:'G','जी':'G','जीविभाग':'G','ग':'G','गविभाग':'G','गप्रभाग':'G','gविभाग':'G',
+    h:'H',hvibhag:'H',hzone:'H','एच':'H','एचविभाग':'H','ह':'H','हविभाग':'H','हप्रभाग':'H','hविभाग':'H',
+    unassigned:'विभाग नेमलेला नाही','विभागनेमलेलानाही':'विभाग नेमलेला नाही'
   };
   return aliases[key] || String(value || '').trim() || 'विभाग नेमलेला नाही';
 }
