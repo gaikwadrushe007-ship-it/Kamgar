@@ -9,7 +9,7 @@ test('creator credit is exact and aligned right',()=>{assert.ok(html.includes('C
 test('monthly attendance export creates exactly two sheets with the requested columns',()=>{
  const start=main.indexOf('async function buildExcel'),end=main.indexOf('function createWindow',start),block=main.slice(start,end);
  assert.equal((block.match(/workbook\.addWorksheet\(/g)||[]).length,2);
- assert.ok(block.includes("'प्रभाग'"));
+ assert.ok(block.includes("'विभाग'"));
  assert.ok(block.includes("'मासिक पगार'"));
  assert.ok(block.includes("'पेमेंट'"));
  assert.ok(block.includes("'एकूण दिवस'"));
