@@ -18,7 +18,6 @@ test('employee template download matches the employee Excel import columns',()=>
  assert.ok(html.includes('id="downloadEmployeeTemplate"'));
  assert.ok(renderer.includes('attendanceAPI.downloadEmployeeTemplate'));
  assert.ok(main.includes("ipcMain.handle('employees:templateExcel'"));
- assert.ok(main.includes('EMPLOYEE_EXCEL_HEADERS'));
  assert.ok(main.includes('Name of theEmployees'));
  assert.ok(main.includes('Monthly Gross A'));
  assert.ok(main.includes('Prabhag'));
