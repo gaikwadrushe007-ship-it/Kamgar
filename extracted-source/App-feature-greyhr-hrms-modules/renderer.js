@@ -738,7 +738,7 @@ function hrmsRender(tab){
    .sheet{width:210mm;height:297mm;padding:9mm 10mm}
    .slip{height:143mm;width:100%;border:1.2px solid #9aa9bd;border-radius:3mm;overflow:hidden;position:relative;background:#fff}
    .top{background:#102b4e;color:#fff;padding:7mm 8mm 5mm;display:flex;justify-content:space-between;align-items:center;border-bottom:2mm solid #2e80c8}
-   .company{font-size:19px;font-weight:800;letter-spacing:.2px}.sub{font-size:9px;color:#d5e6f8;margin-top:2mm}
+   .company-brand{display:flex;align-items:center;gap:3mm}.company-logo{width:14mm;height:14mm;object-fit:contain;border-radius:2mm;background:#fff;padding:1mm}.company{font-size:19px;font-weight:800;letter-spacing:.2px}.sub{font-size:9px;color:#d5e6f8;margin-top:2mm}
    .sliptag{text-align:right;font-size:17px;font-weight:800}.sliptag small{display:block;font-size:9px;font-weight:500;margin-top:2mm;color:#d5e6f8}
    .meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm;padding:5mm 7mm 3mm}
    .field{border:1px solid #d8e0eb;border-radius:2mm;padding:2.3mm 3mm;min-height:14mm}
@@ -760,14 +760,14 @@ function hrmsRender(tab){
    @media print{body{background:#fff}.sheet{break-after:avoid-page}}
   </style></head><body><main class="sheet"><section class="slip">
    <div class="creator">Created by VR Enterprises</div>
-   <header class="top"><div><div class="company">${safe(company.name||'कंपनीचे नाव')}</div><div class="sub">${safe(company.address||'')}${company.phone?' | '+safe(company.phone):''}</div></div><div class="sliptag">पगार पावती<small>SALARY SLIP · ${safe(x.month)}</small></div></header>
+   <header class="top"><div class="company-brand">${company.logoDataUrl?'<img class="company-logo" src="'+safe(company.logoDataUrl)+'">':''}<div><div class="company">${safe(company.name||'कंपनीचे नाव')}</div><div class="sub">${safe(company.address||'')}${company.phone?' | '+safe(company.phone):''}</div></div></div><div class="sliptag">पगार पावती<small>SALARY SLIP · ${safe(x.month)}</small></div></header>
    <div class="meta">
     <div class="field"><label>कर्मचारी नाव / EMPLOYEE</label><strong>${safe(worker.name||emp(x.employeeId))}</strong></div>
     <div class="field"><label>विभाग / DEPARTMENT</label><strong>${safe(canonicalDepartmentName(worker.department||''))}</strong></div>
     <div class="field"><label>पद / DESIGNATION</label><strong>${safe(worker.designation||'')}</strong></div>
     <div class="field"><label>UAN</label><strong>${safe(worker.uan||x.uan||'')}</strong></div>
     <div class="field"><label>पगाराचे दिवस / PAID DAYS</label><strong>${Number(x.paidDays||0)} / ${Number(x.monthDays||0)}</strong></div>
-    <div class="field"><label>कर्मचारी क्रमांक</label><strong>${safe(worker.employeeCode||worker.id||'')}</strong></div>
+    <div class="field"><label>कर्मचारी क्रमांक</label><strong>${safe(worker.employeeCode||'-')}</strong></div>
    </div>
    <div class="section-title">पगार तपशील / EARNINGS & DEDUCTIONS</div>
    <div class="paygrid"><table><thead><tr><th colspan="2">मिळकत / EARNINGS</th></tr></thead><tbody>
