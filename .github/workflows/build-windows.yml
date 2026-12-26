@@ -6,6 +6,7 @@ on:
     paths:
       - "App-feature-greyhr-hrms-modules.zip"
       - ".github/workflows/build-windows.yml"
+      - ".github/scripts/apply-kamgar-fixes.js"
 
 permissions:
   contents: read
@@ -37,6 +38,11 @@ jobs:
           Get-Content $pkg.FullName
           Get-ChildItem $pkg.Directory.FullName -Force | Select-Object Name, Mode
 
+      - name: Apply CSS, Excel and department fixes
+        shell: pwsh
+        run: |
+          node .github/scripts/apply-kamgar-fixes.js "$env:PROJECT_DIR"
+
       - name: Install dependencies
         shell: pwsh
         run: |
@@ -46,6 +52,12 @@ jobs:
           } else {
             npm install
           }
+
+      - name: Run project tests
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          npm test
 
       - name: Build Windows installer
         shell: pwsh
