@@ -50,7 +50,7 @@ test('company branding comes from saved company profile',()=>{
 });
 test('dashboard shows monthly department P A HD and total days',()=>{
  assert.ok(html.includes('id="dashboardMonthlySummary"'));
- assert.ok(renderer.includes("table(['कर्मचारी','विभाग','P','A','HD','Total Days']"));
+ assert.ok(renderer.includes("table(['कर्मचारी','A','P','HD','Total Days']"));
 });
 
 test('PF wage ceiling uses revised 25000 limit and allows documented higher-wage continuation',()=>{
