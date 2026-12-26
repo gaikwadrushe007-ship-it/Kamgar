@@ -130,7 +130,7 @@ test('Aadhaar OCR parser rejects impossible birth dates', () => {
 test('unique first-and-last-name variants match, but ambiguous variants are rejected', () => {
   sandbox.db.employees = [{id:'one',name:'Rohidas B Pawar',department:'H Vibhag'}];
   assert.equal(api.firstLastNameKey('Rohidas B Pawar'),api.firstLastNameKey('Rohidas Pawar'));
-  assert.equal(api.canonicalDepartmentName('H Zone'),'H Vibhag');
+  assert.equal(api.canonicalDepartmentName('H Zone'),'H');
   assert.equal(api.findEmployeeByName('Rohidas Pawar','H Zone')?.id,'one');
   sandbox.db.employees.push({id:'two',name:'Rohidas S Pawar',department:'H Vibhag'});
   assert.equal(api.findEmployeeByName('Rohidas Pawar','H Zone'),null);
@@ -152,8 +152,8 @@ test('historic employee and attendance variants merge within department only',()
  api.migrateAndDeduplicateEmployees();
  assert.equal(sandbox.db.employees.length,2);
  assert.equal(sandbox.db.attendance.length,2);
- assert.equal(sandbox.db.attendance.find(x=>x.department==='H Vibhag').status,'Half Day');
- assert.equal(sandbox.db.attendance.find(x=>x.department==='G Vibhag').status,'Absent');
+ assert.equal(sandbox.db.attendance.find(x=>x.department==='H').status,'Half Day');
+ assert.equal(sandbox.db.attendance.find(x=>x.department==='G').status,'Absent');
 });
 
 test('unmatched historic attendance does not recreate a deleted employee',()=>{sandbox.db={employees:[{id:'keep',name:'Rohidas Pawar',department:'H Vibhag'}],attendance:[{id:'old',name:'Raju Jadhav',department:'F Vibhag',date:'2026-12-01',status:'Present'}]};api.migrateAndDeduplicateEmployees();assert.equal(sandbox.db.employees.length,1);assert.equal(sandbox.db.attendance.length,1);assert.equal(sandbox.db.attendance[0].name,'Raju Jadhav');});
