@@ -71,126 +71,133 @@ async function buildExcel(data, filePath) {
   const requestedMonth = /^\d{4}-\d{2}$/.test(data.reportMonth || '') ? data.reportMonth : now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
   const [year, month] = requestedMonth.split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
-  const defaultDepartments = ['Office Staff','Lonavala Staff','C Vibhag','G Vibhag','F Vibhag','D Vibhag','H Vibhag','विभाग नेमलेला नाही'];
   const canonicalDepartment = value => {
     const key = String(value || '').normalize('NFKC').trim().toLocaleLowerCase('mr-IN').replace(/[\p{P}\p{S}\s]+/gu, '');
     const aliases = {
       officestaff:'Office Staff', office:'Office Staff', ऑफिस:'Office Staff', ऑफिसस्टाफ:'Office Staff',
       lonavalastaff:'Lonavala Staff', lonavala:'Lonavala Staff', लोणावळा:'Lonavala Staff', लोणावळास्टाफ:'Lonavala Staff',
-      c:'C Vibhag',cvibhag:'C Vibhag', czone:'C Vibhag', सीविभाग:'C Vibhag', कप्रभाग:'C Vibhag', कविभाग:'C Vibhag',
-      g:'G Vibhag',gvibhag:'G Vibhag', gzone:'G Vibhag', जीविभाग:'G Vibhag', गप्रभाग:'G Vibhag', गविभाग:'G Vibhag',
-      f:'F Vibhag',fvibhag:'F Vibhag', fzone:'F Vibhag', एफविभाग:'F Vibhag', फप्रभाग:'F Vibhag', फविभाग:'F Vibhag',
-      d:'D Vibhag',dvibhag:'D Vibhag', dzone:'D Vibhag', डीविभाग:'D Vibhag', डप्रभाग:'D Vibhag', डविभाग:'D Vibhag',
-      h:'H Vibhag',hvibhag:'H Vibhag', hzone:'H Vibhag', एचविभाग:'H Vibhag', हप्रभाग:'H Vibhag', हविभाग:'H Vibhag',
+      c:'C Vibhag', cvibhag:'C Vibhag', czone:'C Vibhag', सीविभाग:'C Vibhag', कप्रभाग:'C Vibhag', कविभाग:'C Vibhag',
+      g:'G Vibhag', gvibhag:'G Vibhag', gzone:'G Vibhag', जीविभाग:'G Vibhag', गप्रभाग:'G Vibhag', गविभाग:'G Vibhag',
+      f:'F Vibhag', fvibhag:'F Vibhag', fzone:'F Vibhag', एफविभाग:'F Vibhag', फप्रभाग:'F Vibhag', फविभाग:'F Vibhाग',
+      d:'D Vibhag', dvibhag:'D Vibhag', dzone:'D Vibhag', डीविभाग:'D Vibhag', डप्रभाग:'D Vibhag', डविभाग:'D Vibhag',
+      h:'H Vibhag', hvibhag:'H Vibhag', hzone:'H Vibhag', एचविभाग:'H Vibhag', हप्रभाग:'H Vibhag', हविभाग:'H Vibhag',
       विभागनेमलेलानाही:'विभाग नेमलेला नाही', unassigned:'विभाग नेमलेला नाही'
     };
     return aliases[key] || String(value || '').trim() || 'विभाग नेमलेला नाही';
   };
-  const departments = [...new Set([...defaultDepartments, ...safe.employees.map(e=>canonicalDepartment(e.department)), ...safe.attendance.map(a=>canonicalDepartment(a.department))])];
   const selectedDepartment = data.departmentFilter ? canonicalDepartment(data.departmentFilter) : '';
-  const targets = selectedDepartment ? [selectedDepartment] : departments;
+  const preferredDepartments = ['Office Staff','Lonavala Staff','C Vibhag','D Vibhag','F Vibhag','G Vibhag','H Vibhag','विभाग नेमलेला नाही'];
+  const allDepartments = [...new Set([
+    ...safe.employees.map(e => canonicalDepartment(e.department)),
+    ...safe.attendance.filter(a => String(a.date || '').startsWith(requestedMonth)).map(a => canonicalDepartment(a.department))
+  ])];
+  let departments = [
+    ...preferredDepartments.filter(d => allDepartments.includes(d)),
+    ...allDepartments.filter(d => !preferredDepartments.includes(d)).sort((a,b)=>a.localeCompare(b,'mr'))
+  ];
+  if (selectedDepartment) departments = departments.filter(d => d === selectedDepartment);
+
+  const employees = [];
+  for (const department of departments) {
+    const departmentEmployees = safe.employees
+      .filter(e => canonicalDepartment(e.department) === department)
+      .sort((a,b)=>(a.sortOrder??999999)-(b.sortOrder??999999));
+    const monthRecords = safe.attendance.filter(a =>
+      String(a.date || '').startsWith(requestedMonth) && canonicalDepartment(a.department) === department
+    );
+    employees.push(...departmentEmployees.map(e => ({...e, department})));
+    const legacyNames = [...new Set(monthRecords.map(a => String(a.name || '').trim()).filter(Boolean))]
+      .filter(name => !departmentEmployees.some(e => sameEmployeeName(e.name, name)));
+    legacyNames.forEach(name => employees.push({name, department, salary:0, sortOrder:999999, allDays:false, legacyAttendance:true}));
+  }
+
+  const monthLabel = String(month).padStart(2,'0') + '-' + year;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'V R Enterprises';
   workbook.created = new Date();
-  const monthLabel = String(month).padStart(2,'0') + '-' + year;
-  const safeDept = value => String(value).replace(/[\\/?*:\[\]]/g,' ').slice(0,31);
-  for (const department of targets) {
-    const sheet = workbook.addWorksheet(safeDept(department));
-    const employees = safe.employees.filter(e => canonicalDepartment(e.department) === department).sort((a,b)=>(a.sortOrder??999999)-(b.sortOrder??999999));
-    const monthlyRecords = safe.attendance.filter(a => String(a.date || '').startsWith(requestedMonth) && canonicalDepartment(a.department) === department);
-    const supervisorList = (safe.supervisors.length ? safe.supervisors : SUPERVISOR_DEFS).filter(x=>canonicalDepartment(x.department)===department).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
-    const monthSupervisorId = employee => {
-      const records=monthlyRecords.filter(a=>normalizePersonName(a.name)===normalizePersonName(employee.name)).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
-      const latest=records[records.length-1];
-      return latest && latest.supervisorId!==undefined ? latest.supervisorId : employee.supervisorId;
-    };
-    const teamGroups = supervisorList.map(supervisor=>({supervisor,employees:employees.filter(e=>monthSupervisorId(e)===supervisor.id)})).filter(group=>group.employees.length);
-    const assignedIds = new Set(teamGroups.flatMap(group=>group.employees.map(e=>e.id)));
-    const unassigned = employees.filter(e=>!assignedIds.has(e.id));
-    const currentKeys=new Set(employees.flatMap(e=>[normalizePersonName(e.name),HRMSCore.employeeNameKey(e.name)]));
-    const legacyNames=[...new Set(monthlyRecords.map(a=>String(a.name||'').trim()).filter(name=>name&&!currentKeys.has(normalizePersonName(name))&&!currentKeys.has(HRMSCore.employeeNameKey(name))))];
-    const headers = ['कर्मचारी नाव', ...Array.from({length:daysInMonth},(_,i)=>String(i+1)), 'एकूण दिवस'];
-    sheet.addRow(['कामगार हजेरी अहवाल']);
-    sheet.addRow(['विभाग', department, 'महिना', monthLabel]);
-    sheet.addRow([]);
-    sheet.addRow(headers);
-    const headerRow = sheet.getRow(4);
-    headerRow.font = {bold:true,color:{argb:'FFFFFFFF'}};
-    headerRow.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF263449'}};
-    headerRow.alignment = {horizontal:'center',vertical:'middle'};
-    for(let day=1;day<=daysInMonth;day++){
-      if(new Date(year,month-1,day).getDay()===0){
-        const sundayCell=headerRow.getCell(day+1);
-        sundayCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFC7CE'}};
-        sundayCell.font={bold:true,color:{argb:'FF9C0006'}};
+  const dayHeaders = Array.from({length:daysInMonth},(_,i)=>String(i+1));
+  const firstHeaders = ['प्रभाग','नाव',...dayHeaders,'एकूण दिवस'];
+  const secondHeaders = ['प्रभाग','नाव','मासिक पगार',...dayHeaders,'एकूण दिवस','पेमेंट'];
+  const attendanceSheet = workbook.addWorksheet('विभागनिहाय हजेरी');
+  const fullSheet = workbook.addWorksheet('संपूर्ण हजेरी');
+
+  const getAttendance = employee => {
+    const records = safe.attendance.filter(a =>
+      String(a.date || '').startsWith(requestedMonth) &&
+      canonicalDepartment(a.department) === canonicalDepartment(employee.department) &&
+      sameEmployeeName(a.name, employee.name)
+    );
+    const byDay = new Map();
+    records.forEach(record => {
+      const day = Number(String(record.date || '').slice(8,10));
+      if (day >= 1 && day <= daysInMonth) byDay.set(day, record.status);
+    });
+    let total = 0;
+    const cells = [];
+    for (let day=1; day<=daysInMonth; day++) {
+      const status = employee.allDays === true ? 'Present' : byDay.get(day);
+      let value = '';
+      if (status === 'Present') { value = 'P'; total += 1; }
+      else if (status === 'Absent') value = 'A';
+      else if (status === 'Half Day') { value = 'HD'; total += 0.5; }
+      else if (status === 'Leave') value = 'A';
+      cells.push(value);
+    }
+    return {cells,total};
+  };
+
+  const applySheetStyle = (sheet, headers, firstDayColumn, totalColumn, frozenColumns) => {
+    const header = sheet.addRow(headers);
+    header.height = 28;
+    header.font = {bold:true,color:{argb:'FFFFFFFF'}};
+    header.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF263449'}};
+    header.alignment = {horizontal:'center',vertical:'middle',wrapText:true};
+    sheet.getColumn(1).width = 19;
+    sheet.getColumn(2).width = 28;
+    if (firstDayColumn === 4) sheet.getColumn(3).width = 16;
+    for (let day=1; day<=daysInMonth; day++) {
+      const column = firstDayColumn + day - 1;
+      sheet.getColumn(column).width = 7;
+      if (new Date(year,month-1,day).getDay() === 0) {
+        const cell = header.getCell(column);
+        cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFFFC7CE'}};
+        cell.font = {bold:true,color:{argb:'FF9C0006'}};
       }
     }
-    sheet.getColumn(1).width = 28;
-    for (let day=1; day<=daysInMonth; day++) sheet.getColumn(day+1).width = 9;
-    sheet.getColumn(daysInMonth+2).width = 14;
-    const employeeRowNumbers=[];
-    const writeEmployeeRow = employee => {
-      const name=employee.name, byDay=new Map();
-      for(const record of monthlyRecords){
-        if(!sameEmployeeName(record.name,name)) continue;
-        const day=Number(String(record.date).slice(8,10));
-        if(day>=1&&day<=daysInMonth) byDay.set(day,record.status);
-      }
-      let total=0; const values=[name];
-      for(let day=1;day<=daysInMonth;day++){
-        const status=employee.allDays===true?'Present':byDay.get(day); let cell='';
-        if(status==='Present'){cell='P';total+=1;}
-        else if(status==='Absent')cell='A';
-        else if(status==='Half Day'){cell='HD';total+=0.5;}
-        else if(status==='Leave')cell='A';
-        values.push(cell);
-      }
-      values.push(total);
-      const row=sheet.addRow(values); employeeRowNumbers.push(row.number); row.alignment={vertical:'middle',horizontal:'center'};
-      row.getCell(1).alignment={vertical:'middle',horizontal:'left'};
-      for(let day=1;day<=daysInMonth;day++){
-        const cell=row.getCell(day+1);
-        if(cell.value==='P')cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFD9EAD3'}};
-        else if(cell.value==='A')cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4CCCC'}};
-        else if(cell.value==='HD')cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFE599'}};
-      }
-      row.getCell(daysInMonth+2).numFmt='0.##';
-    };
-    for(const group of teamGroups){
-      const heading=sheet.addRow(['सुपरवायझर: '+group.supervisor.name]);
-      heading.font={bold:true,color:{argb:'FFFFFFFF'}};
-      heading.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF40516B'}};
-      sheet.mergeCells(heading.number,1,heading.number,headers.length);
-      group.employees.forEach(writeEmployeeRow);
-    }
-    if(unassigned.length){
-      const heading=sheet.addRow(['सुपरवायझर नेमलेला नाही']);
-      heading.font={bold:true,color:{argb:'FFFFFFFF'}};
-      heading.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF6B7280'}};
-      sheet.mergeCells(heading.number,1,heading.number,headers.length);
-      unassigned.forEach(writeEmployeeRow);
-    }
-    if(legacyNames.length){
-      const heading=sheet.addRow(['विभाग बदललेल्या कर्मचाऱ्यांच्या जुन्या हजेरी नोंदी']);
-      heading.font={bold:true,color:{argb:'FFFFFFFF'}};
-      heading.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF6B7280'}};
-      sheet.mergeCells(heading.number,1,heading.number,headers.length);
-      legacyNames.forEach(name=>{const master=safe.employees.find(e=>sameEmployeeName(e.name,name));writeEmployeeRow({name,salary:master?.salaryByDepartment?.[department]??0});});
-    }
-    for(let day=1;day<=daysInMonth;day++){
-      if(new Date(year,month-1,day).getDay()===0){
-        for(const rowNumber of employeeRowNumbers){
-          const cell=sheet.getRow(rowNumber).getCell(day+1);
-          cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFE4E6'}};
+    sheet.getColumn(totalColumn).width = 13;
+    if (sheet === fullSheet) sheet.getColumn(totalColumn+1).width = 15;
+    sheet.views = [{state:'frozen',ySplit:1,xSplit:frozenColumns}];
+    sheet.autoFilter = {from:{row:1,column:1},to:{row:Math.max(1,sheet.rowCount),column:headers.length}};
+    sheet.pageSetup = {orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0};
+  };
+
+  applySheetStyle(attendanceSheet,firstHeaders,3,daysInMonth+3,2);
+  applySheetStyle(fullSheet,secondHeaders,4,daysInMonth+4,3);
+  for (const employee of employees) {
+    const {cells,total} = getAttendance(employee);
+    const department = canonicalDepartment(employee.department);
+    const salaryKey = canonicalDepartmentKey(department);
+    const salary = Number(employee.salaryByDepartment?.[salaryKey] ?? employee.salary ?? 0) || 0;
+    const firstRow = attendanceSheet.addRow([department,employee.name,...cells,total]);
+    const secondRow = fullSheet.addRow([department,employee.name,salary,...cells,total,'']);
+    for (const [sheet,row,dayColumn] of [[attendanceSheet,firstRow,3],[fullSheet,secondRow,4]]) {
+      row.alignment = {vertical:'middle',horizontal:'center'};
+      row.getCell(1).alignment = {vertical:'middle',horizontal:'left'};
+      row.getCell(2).alignment = {vertical:'middle',horizontal:'left'};
+      row.getCell(row.cellCount - (sheet === fullSheet ? 1 : 0)).numFmt = '0.##';
+      for (let day=1; day<=daysInMonth; day++) {
+        const cell = row.getCell(dayColumn+day-1);
+        if (cell.value === 'P') cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFD9EAD3'}};
+        else if (cell.value === 'A') cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFF4CCCC'}};
+        else if (cell.value === 'HD') cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFFFE599'}};
+        if (new Date(year,month-1,day).getDay() === 0) {
+          cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFFFE4E6'}};
         }
       }
     }
-    sheet.views = [{state:'frozen',ySplit:4,xSplit:1}];
-    sheet.autoFilter = {from:{row:4,column:1},to:{row:Math.max(4,sheet.rowCount),column:daysInMonth+2}};
-    sheet.mergeCells(1,1,1,Math.min(headers.length,6));
-    sheet.getCell(1,1).font = {bold:true,size:16,color:{argb:'FFFFFFFF'}};
-    sheet.getCell(1,1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF172033'}};
-    sheet.getRow(1).height = 26;
+  }
+  for (const sheet of [attendanceSheet,fullSheet]) {
+    sheet.autoFilter = {from:{row:1,column:1},to:{row:Math.max(1,sheet.rowCount),column:sheet.columnCount}};
   }
   await workbook.xlsx.writeFile(filePath);
 }
@@ -238,6 +245,13 @@ app.whenReady().then(() => {
     catch (error) { console.error('Pre-migration safety backup failed:', error); }
   }
 
+  ipcMain.handle('window:setZoom', (event, requestedFactor) => {
+    const factor = Math.min(1.5, Math.max(0.75, Number(requestedFactor) || 1));
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win && !win.isDestroyed()) win.webContents.setZoomFactor(factor);
+    return factor;
+  });
+
   ipcMain.handle('db:read', () => readDb());
   ipcMain.handle('db:save', (_event, data) => writeDb(data));
   ipcMain.handle('db:backupSnapshot', (_event, data) => {
@@ -268,6 +282,41 @@ app.whenReady().then(() => {
       return {canceled:false,text:recognized.data.text||''};
     } finally { if(worker)await worker.terminate(); }
   });
+  ipcMain.handle('employees:templateExcel', async () => {
+    const result = await dialog.showSaveDialog({
+      title: 'नमुना कर्मचारी Excel जतन करा',
+      defaultPath: 'Kamgar-Employee-Template.xlsx',
+      filters: [{name:'Excel Workbook',extensions:['xlsx']}]
+    });
+    if (result.canceled || !result.filePath) return {canceled:true};
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'V R Enterprises';
+    const sheet = workbook.addWorksheet('कामगार नोंदणी');
+    sheet.columns = [
+      {header:'अ.क्र.',key:'sr',width:9},
+      {header:'कामगाराचे पूर्ण नाव',key:'name',width:30},
+      {header:'पद / Designation',key:'designation',width:22},
+      {header:'मोबाईल नंबर',key:'phone',width:18},
+      {header:'जन्मतारीख',key:'dob',width:16},
+      {header:'आधार नंबर',key:'aadhaar',width:20},
+      {header:'UAN (PF)',key:'uan',width:18},
+      {header:'पूर्ण पत्ता',key:'address',width:42},
+      {header:'विभाग',key:'department',width:20},
+      {header:'Monthly Salary',key:'salary',width:18},
+      {header:'All Days',key:'allDays',width:12}
+    ];
+    sheet.addRow({sr:'',name:'',designation:'',phone:'',dob:'',aadhaar:'',uan:'',address:'',department:'',salary:'',allDays:''});
+    sheet.getRow(1).height = 28;
+    sheet.getRow(1).font = {bold:true,color:{argb:'FFFFFFFF'}};
+    sheet.getRow(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF263449'}};
+    sheet.getRow(1).alignment = {horizontal:'center',vertical:'middle',wrapText:true};
+    sheet.views = [{state:'frozen',ySplit:1}];
+    sheet.autoFilter = {from:{row:1,column:1},to:{row:2,column:11}};
+    sheet.dataValidations.add('K2:K501',{type:'list',allowBlank:true,formulae:['"Yes,No"']});
+    await workbook.xlsx.writeFile(result.filePath);
+    return {canceled:false,filePath:result.filePath};
+  });
+
   ipcMain.handle('employees:exportExcel', async (_event, payload) => {
     const department = String(payload?.department || '').trim();
     if (!department) throw new Error('विभाग निवडलेला नाही.');
