@@ -58,3 +58,9 @@ test('PF wage ceiling uses revised 25000 limit and allows documented higher-wage
  assert.ok(renderer.includes('Math.min(Number(payrollInput.pfWage||0),Number(h.company.pfWageCeiling||25000))'));
  assert.ok(renderer.includes('higherPfWageInput.onchange'));
 });
+
+test('PF wage applies the 50 percent allowance rule to entered salary components',()=>{
+ assert.ok(renderer.includes('name="basicDa"'));
+ assert.ok(renderer.includes('name="pfAllowances"'));
+ assert.ok(renderer.includes('basicDa+Math.max(0,pfAllowances-Number(payrollInput.gross||0)*0.5)'));
+});
