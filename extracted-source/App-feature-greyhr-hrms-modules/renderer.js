@@ -706,19 +706,8 @@ function hrmsRender(tab){
   const x=h.payroll[+btn.dataset.slip];if(!x)return;
   const worker=db.employees.find(e=>e.id===x.employeeId)||{};
   const money=value=>'₹'+Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const rows=[
-   ['मूळ वेतन / Gross Salary',x.gross],
-   ['ओव्हरटाईम / Approved OT',x.overtimePay],
-   ['एकूण मिळकत',Number(x.gross||0)+Number(x.overtimePay||0)],
-   ['PF Wage',x.pfWage??x.gross],
-   ['PF कपात',x.pf],
-   ['ESI कपात',x.esi],
-   ['व्यावसायिक कर / PT',x.pt],
-   ['जुनी Advance कपात',x.oldAdvance],
-   ['नवीन Advance',x.advance],
-   ['Advance कपात',x.advanceCut],
-   ['इतर कपात',x.other]
-  ];
+  const earnings=[['मूळ वेतन / Gross',x.gross],['ओव्हरटाईम / OT',x.overtimePay],['एकूण मिळकत',Number(x.gross||0)+Number(x.overtimePay||0)]];
+  const deductions=[['PF Wage',x.pfWage??x.gross],['PF कपात',x.pf],['ESI कपात',x.esi],['व्यावसायिक कर / PT',x.pt],['जुनी Advance',x.oldAdvance],['नवीन Advance',x.advance],['Advance कपात',x.advanceCut],['इतर कपात',x.other]];
   const company=h.company||{};
   const safe=v=>esc(v==null?'':String(v));
   const w=window.open('','_blank');if(!w)return alert('Print विंडो उघडता आली नाही.');
@@ -727,7 +716,7 @@ function hrmsRender(tab){
    *{box-sizing:border-box}
    html,body{margin:0;padding:0;background:#fff;color:#18263c;font-family:Arial,"Noto Sans Devanagari",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
    .sheet{width:210mm;height:297mm;padding:9mm 10mm}
-   .slip{height:139mm;width:100%;border:1.2px solid #9aa9bd;border-radius:3mm;overflow:hidden;position:relative;background:#fff}
+   .slip{height:143mm;width:100%;border:1.2px solid #9aa9bd;border-radius:3mm;overflow:hidden;position:relative;background:#fff}
    .top{background:#102b4e;color:#fff;padding:7mm 8mm 5mm;display:flex;justify-content:space-between;align-items:center;border-bottom:2mm solid #2e80c8}
    .company{font-size:19px;font-weight:800;letter-spacing:.2px}.sub{font-size:9px;color:#d5e6f8;margin-top:2mm}
    .sliptag{text-align:right;font-size:17px;font-weight:800}.sliptag small{display:block;font-size:9px;font-weight:500;margin-top:2mm;color:#d5e6f8}
@@ -736,9 +725,10 @@ function hrmsRender(tab){
    .field label{display:block;font-size:8px;color:#64748b;margin-bottom:1.3mm}.field strong{font-size:11px;color:#172b46}
    .section-title{margin:1mm 7mm 2mm;font-size:10px;font-weight:800;color:#174c7d}
    table{width:calc(100% - 14mm);margin:0 7mm;border-collapse:collapse;font-size:9px}
-   th{background:#eaf2fa;color:#244765;text-align:left;font-size:8px}
-   th,td{border:1px solid #d5deea;padding:2.1mm 2.5mm}
+   th{background:#eaf2fa;color:#244765;text-align:left;font-size:7.5px}
+   th,td{border:1px solid #d5deea;padding:1.45mm 1.8mm;font-size:7.6px}
    td.amount,th.amount{text-align:right;font-variant-numeric:tabular-nums}
+   .paygrid{display:grid;grid-template-columns:1fr 1fr;gap:3mm;margin:0 7mm}.paygrid table{width:100%;margin:0}.paygrid td:first-child{width:68%}
    .net{margin:4mm 7mm 0;padding:3mm 4mm;border:1px solid #78a9d1;border-radius:2mm;background:#eef6fc;display:flex;justify-content:space-between;align-items:center}
    .net span{font-size:11px;font-weight:800;color:#174c7d}.net strong{font-size:19px;color:#102b4e}
    .words{margin:2mm 7mm 0;font-size:8px;color:#53657a}
@@ -760,9 +750,11 @@ function hrmsRender(tab){
     <div class="field"><label>कर्मचारी क्रमांक</label><strong>${safe(worker.employeeCode||worker.id||'')}</strong></div>
    </div>
    <div class="section-title">पगार तपशील / EARNINGS & DEDUCTIONS</div>
-   <table><thead><tr><th>तपशील / PARTICULARS</th><th class="amount">रक्कम / AMOUNT</th></tr></thead><tbody>
-    ${rows.map(v=>'<tr><td>'+safe(v[0])+'</td><td class="amount">'+money(v[1])+'</td></tr>').join('')}
-   </tbody></table>
+   <div class="paygrid"><table><thead><tr><th colspan="2">मिळकत / EARNINGS</th></tr></thead><tbody>
+    ${earnings.map(v=>'<tr><td>'+safe(v[0])+'</td><td class="amount">'+money(v[1])+'</td></tr>').join('')}
+   </tbody></table><table><thead><tr><th colspan="2">कपात / DEDUCTIONS</th></tr></thead><tbody>
+    ${deductions.map(v=>'<tr><td>'+safe(v[0])+'</td><td class="amount">'+money(v[1])+'</td></tr>').join('')}
+   </tbody></table></div>
    <div class="net"><span>हाती मिळणारा पगार / NET PAY</span><strong>${money(x.net)}</strong></div>
    <div class="words">टीप: ही संगणकीय पगार पावती आहे. अधिकृत वापरासाठी सही व शिक्का आवश्यक आहे.</div>
    <div class="foot"><div class="note">पगार तपशील कंपनीच्या नोंदींनुसार तयार केला आहे.</div><div class="sign">अधिकृत सही / SIGNATURE</div><div class="stamp">कंपनीचा शिक्का<br>STAMP</div></div>
