@@ -702,7 +702,73 @@ function hrmsRender(tab){
  root.querySelectorAll('[data-delete-pay]').forEach(btn=>btn.onclick=async()=>{const x=h.payroll[+btn.dataset.deletePay];if(!x||!confirm(emp(x.employeeId)+' '+x.month+' पगार नोंद कायमची काढायची?'))return;if(editingPayrollId===x.id)editingPayrollId=null;h.payroll.splice(+btn.dataset.deletePay,1);await persist();hrmsRender(tab);});
  $('hrExcel').onclick=async()=>{try{const result=await window.attendanceAPI.exportHrmsExcel(db);if(!result.canceled)alert('HRMS Excel अहवाल जतन झाला.');}catch(err){alert('Excel तयार करता आला नाही: '+(err.message||'त्रुटी'));}};
  $('hrCsv').onclick=()=>{const rows=[['UAN','Employee','Month','Gross Wages','PF Wage','Employee PF','ESI','PT','Advance Cut','Net Pay','Advance Balance'],...h.payroll.map(x=>[x.uan||'',emp(x.employeeId),x.month,x.gross,x.pfWage??x.gross,x.pf,x.esi,x.pt,x.advanceCut,x.net,x.remainingAdvance])];const csv=String.fromCharCode(65279)+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='Payroll-ECR-'+today+'.csv';a.click();URL.revokeObjectURL(u);};
- root.querySelectorAll('[data-slip]').forEach(btn=>btn.onclick=()=>{const x=h.payroll[+btn.dataset.slip];const w=window.open('','_blank');if(!w)return alert('Print विंडो उघडता आली नाही.');w.document.write('<html><meta charset="utf-8"><title>Payslip</title><style>body{font:14px Arial;padding:30px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aaa;padding:9px}</style><h2>'+esc(h.company.name||'Company')+'</h2><h3>Salary Slip / पगारपत्रक</h3><p>'+esc(emp(x.employeeId))+' | '+esc(x.month)+'</p><table>'+[['Gross Salary',x.gross],['Approved Overtime',x.overtimePay],['PF Wage',x.pfWage??x.gross],['PF',x.pf],['ESI',x.esi],['PT',x.pt],['Old Advance',x.oldAdvance],['New Advance',x.advance],['Advance Cut',x.advanceCut],['Other',x.other],['Remaining Advance',x.remainingAdvance],['Net Pay',x.net]].map(v=>'<tr><td>'+v[0]+'</td><td>₹'+Number(v[1]||0).toFixed(2)+'</td></tr>').join('')+'</table><p>Created by V R Enterprises</p></html>');w.document.close();w.focus();w.print();});
+ root.querySelectorAll('[data-slip]').forEach(btn=>btn.onclick=()=>{
+  const x=h.payroll[+btn.dataset.slip];if(!x)return;
+  const worker=db.employees.find(e=>e.id===x.employeeId)||{};
+  const money=value=>'₹'+Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const rows=[
+   ['मूळ वेतन / Gross Salary',x.gross],
+   ['ओव्हरटाईम / Approved OT',x.overtimePay],
+   ['एकूण मिळकत',Number(x.gross||0)+Number(x.overtimePay||0)],
+   ['PF Wage',x.pfWage??x.gross],
+   ['PF कपात',x.pf],
+   ['ESI कपात',x.esi],
+   ['व्यावसायिक कर / PT',x.pt],
+   ['जुनी Advance कपात',x.oldAdvance],
+   ['नवीन Advance',x.advance],
+   ['Advance कपात',x.advanceCut],
+   ['इतर कपात',x.other]
+  ];
+  const company=h.company||{};
+  const safe=v=>esc(v==null?'':String(v));
+  const w=window.open('','_blank');if(!w)return alert('Print विंडो उघडता आली नाही.');
+  w.document.write(`<!doctype html><html lang="mr"><head><meta charset="utf-8"><title>Salary Slip - ${safe(worker.name||emp(x.employeeId))}</title><style>
+   @page{size:A4 portrait;margin:0}
+   *{box-sizing:border-box}
+   html,body{margin:0;padding:0;background:#fff;color:#18263c;font-family:Arial,"Noto Sans Devanagari",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+   .sheet{width:210mm;height:297mm;padding:9mm 10mm}
+   .slip{height:139mm;width:100%;border:1.2px solid #9aa9bd;border-radius:3mm;overflow:hidden;position:relative;background:#fff}
+   .top{background:#102b4e;color:#fff;padding:7mm 8mm 5mm;display:flex;justify-content:space-between;align-items:center;border-bottom:2mm solid #2e80c8}
+   .company{font-size:19px;font-weight:800;letter-spacing:.2px}.sub{font-size:9px;color:#d5e6f8;margin-top:2mm}
+   .sliptag{text-align:right;font-size:17px;font-weight:800}.sliptag small{display:block;font-size:9px;font-weight:500;margin-top:2mm;color:#d5e6f8}
+   .meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm;padding:5mm 7mm 3mm}
+   .field{border:1px solid #d8e0eb;border-radius:2mm;padding:2.3mm 3mm;min-height:14mm}
+   .field label{display:block;font-size:8px;color:#64748b;margin-bottom:1.3mm}.field strong{font-size:11px;color:#172b46}
+   .section-title{margin:1mm 7mm 2mm;font-size:10px;font-weight:800;color:#174c7d}
+   table{width:calc(100% - 14mm);margin:0 7mm;border-collapse:collapse;font-size:9px}
+   th{background:#eaf2fa;color:#244765;text-align:left;font-size:8px}
+   th,td{border:1px solid #d5deea;padding:2.1mm 2.5mm}
+   td.amount,th.amount{text-align:right;font-variant-numeric:tabular-nums}
+   .net{margin:4mm 7mm 0;padding:3mm 4mm;border:1px solid #78a9d1;border-radius:2mm;background:#eef6fc;display:flex;justify-content:space-between;align-items:center}
+   .net span{font-size:11px;font-weight:800;color:#174c7d}.net strong{font-size:19px;color:#102b4e}
+   .words{margin:2mm 7mm 0;font-size:8px;color:#53657a}
+   .foot{position:absolute;left:7mm;right:7mm;bottom:5mm;display:flex;justify-content:space-between;align-items:flex-end;gap:8mm}
+   .note{font-size:7.5px;color:#65758a;max-width:75mm}
+   .sign{width:38mm;text-align:center;border-top:1px solid #52657c;padding-top:2mm;font-size:8px;color:#3d5068}
+   .stamp{width:35mm;height:25mm;border:1px dashed #8294a9;border-radius:2mm;display:flex;align-items:center;justify-content:center;text-align:center;color:#8294a9;font-size:8px}
+   .creator{position:absolute;right:7mm;top:2mm;font-size:6.5px;color:#9eb5ce}
+   @media print{body{background:#fff}.sheet{break-after:avoid-page}}
+  </style></head><body><main class="sheet"><section class="slip">
+   <div class="creator">Created by VR Enterprises</div>
+   <header class="top"><div><div class="company">${safe(company.name||'कंपनीचे नाव')}</div><div class="sub">${safe(company.address||'')}${company.phone?' | '+safe(company.phone):''}</div></div><div class="sliptag">पगार पावती<small>SALARY SLIP · ${safe(x.month)}</small></div></header>
+   <div class="meta">
+    <div class="field"><label>कर्मचारी नाव / EMPLOYEE</label><strong>${safe(worker.name||emp(x.employeeId))}</strong></div>
+    <div class="field"><label>विभाग / DEPARTMENT</label><strong>${safe(canonicalDepartmentName(worker.department||''))}</strong></div>
+    <div class="field"><label>पद / DESIGNATION</label><strong>${safe(worker.designation||'')}</strong></div>
+    <div class="field"><label>UAN</label><strong>${safe(worker.uan||x.uan||'')}</strong></div>
+    <div class="field"><label>पगाराचे दिवस / PAID DAYS</label><strong>${Number(x.paidDays||0)} / ${Number(x.monthDays||0)}</strong></div>
+    <div class="field"><label>कर्मचारी क्रमांक</label><strong>${safe(worker.employeeCode||worker.id||'')}</strong></div>
+   </div>
+   <div class="section-title">पगार तपशील / EARNINGS & DEDUCTIONS</div>
+   <table><thead><tr><th>तपशील / PARTICULARS</th><th class="amount">रक्कम / AMOUNT</th></tr></thead><tbody>
+    ${rows.map(v=>'<tr><td>'+safe(v[0])+'</td><td class="amount">'+money(v[1])+'</td></tr>').join('')}
+   </tbody></table>
+   <div class="net"><span>हाती मिळणारा पगार / NET PAY</span><strong>${money(x.net)}</strong></div>
+   <div class="words">टीप: ही संगणकीय पगार पावती आहे. अधिकृत वापरासाठी सही व शिक्का आवश्यक आहे.</div>
+   <div class="foot"><div class="note">पगार तपशील कंपनीच्या नोंदींनुसार तयार केला आहे.</div><div class="sign">अधिकृत सही / SIGNATURE</div><div class="stamp">कंपनीचा शिक्का<br>STAMP</div></div>
+  </section></main><script>window.onload=()=>{window.focus();setTimeout(()=>window.print(),250)};</script></body></html>`);
+  w.document.close();
+ });
  }else if(tab==='approval'){
  const statuses=['Pending','Processing','Approved','Rejected','Completed'];
  root.innerHTML='<div class="panel"><h2>मंजुरी वर्कफ्लो</h2><p class="muted">प्रत्येक अर्जाची स्थिती Pending, Processing, Approved, Rejected किंवा Completed अशी बदलता येईल. मंजूर/नाकारलेली रजा मूळ अर्जाशी जोडलेली राहते.</p>'+tbl(['प्रकार','कर्मचारी','संदर्भ','स्थिती','कृती'],h.approvals.map((x,i)=>'<tr><td>'+esc(x.kind)+'</td><td>'+esc(x.employeeName||emp((x.kind==='Leave'?h.leaves.find(l=>l.id===x.refId):x.kind==='Overtime'?h.overtime.find(o=>o.id===x.refId):null)?.employeeId))+'</td><td>'+esc(x.refId)+'</td><td>'+esc(x.status)+'</td><td><select data-astatus="'+i+'">'+statuses.map(s=>'<option '+(s===x.status?'selected':'')+'>'+s+'</option>').join('')+'</select></td></tr>'))+'</div>';
