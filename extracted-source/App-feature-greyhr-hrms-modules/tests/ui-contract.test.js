@@ -52,3 +52,9 @@ test('dashboard shows monthly department P A HD and total days',()=>{
  assert.ok(html.includes('id="dashboardMonthlySummary"'));
  assert.ok(renderer.includes("table(['कर्मचारी','विभाग','P','A','HD','Total Days']"));
 });
+
+test('PF wage ceiling uses revised 25000 limit and allows documented higher-wage continuation',()=>{
+ assert.ok(renderer.includes('pfWageCeiling:25000'));
+ assert.ok(renderer.includes('Math.min(Number(payrollInput.pfWage||0),Number(h.company.pfWageCeiling||25000))'));
+ assert.ok(renderer.includes('higherPfWageInput.onchange'));
+});
