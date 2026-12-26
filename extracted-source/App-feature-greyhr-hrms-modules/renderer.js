@@ -220,7 +220,7 @@ function table(headers, rows) {
 }
 const statusMr = s => ({Present:'P',Absent:'A','Half Day':'HD',Leave:'L'}[s] || s);
 function supervisorOptions(employee) {
-  const list=(db.supervisors||DEFAULT_SUPERVISORS).filter(x=>x.department===(employee.department||'विभाग नेमलेला नाही'));
+  const list=(db.supervisors||DEFAULT_SUPERVISORS).filter(x=>canonicalDepartmentName(x.department||'')===canonicalDepartmentName(employee.department||''));
   if(employee.isSupervisor) return '<option value="'+esc(employee.id)+'" selected>स्वतः सुपरवायझर</option>';
   return '<option value="">टीम निवडा</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(employee.supervisorId===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
