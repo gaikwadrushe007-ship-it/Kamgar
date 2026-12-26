@@ -245,3 +245,22 @@ tbody tr:hover td{background-color:#438dff16}
 @media(prefers-reduced-motion:reduce){
   .panel,.stats article,.quick-actions,.quick-action,.nav,.primary,.secondary,.danger{transition:none!important;transform:none!important}
 }
+
+/* Keep native select menus and their option lists in the app's dark theme. */
+select{
+  color-scheme:dark;
+  background-color:#101e34;
+  color:#f1f6ff;
+}
+select option,
+select optgroup{
+  background-color:#111d34;
+  color:#f1f6ff;
+}
+select option:checked{
+  background-color:#28538b;
+  color:#ffffff;
+}
+select option:disabled{
+  color:#758eaf;
+}
