@@ -7,6 +7,7 @@ on:
       - "App-feature-greyhr-hrms-modules.zip"
       - ".github/workflows/build-windows.yml"
       - ".github/scripts/apply-kamgar-fixes.js"
+      - "extracted-source/App-feature-greyhr-hrms-modules/**"
 
 permissions:
   contents: read
@@ -38,6 +39,14 @@ jobs:
           Get-Content $pkg.FullName
           Get-ChildItem $pkg.Directory.FullName -Force | Select-Object Name, Mode
 
+      - name: Overlay updated HRMS source files
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:GITHUB_WORKSPACE "extracted-source\App-feature-greyhr-hrms-modules"
+          if (!(Test-Path $source)) { throw "Updated HRMS source folder not found: $source" }
+          Copy-Item -Path (Join-Path $source "*") -Destination $env:PROJECT_DIR -Recurse -Force
+          Write-Host "Updated HRMS source overlaid into installer project."
+          
       - name: Apply CSS, Excel and department fixes
         shell: pwsh
         run: |
