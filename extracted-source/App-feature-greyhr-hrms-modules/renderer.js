@@ -473,6 +473,7 @@ $('importEmployeeExcel').onclick = async () => {
         const importedSalaryPresent=row.salary!==''&&row.salary!=null&&Number.isFinite(Number(row.salary));
         const mappedDepartmentSalary=oldSalaryMap[departmentKey];
         const nextSalary=importedSalaryPresent?Number(row.salary):(mappedDepartmentSalary!==undefined?Number(mappedDepartmentSalary):oldSalary);
+        employee.sourceData={...(employee.sourceData||{}),...(row.sourceData||{})};
         employee.name=name;
         employee.department=department;
         employee.designation=row.designation||employee.designation||'';
@@ -488,10 +489,11 @@ $('importEmployeeExcel').onclick = async () => {
         employee.isSupervisor=!!row.isSupervisor;
         employee.allDays=!!(employee.allDays||row.allDays);
         employee.uan=employee.uan||row.uan||'';
+         employee.sourceData={...(employee.sourceData||{}),...(row.sourceData||{})};
         updated++;
       }else{
         const salary=Number(row.salary||0);
-        db.employees.push({id:crypto.randomUUID(),name,phone:row.phone||'',designation:row.designation||'',address:row.address||'',dob:window.HRMSCore.parseDateLine(row.dob)||'',aadhaar:/^\d{12}$/.test(row.aadhaar||'')?row.aadhaar:'',uan:row.uan||'',department,salary,salaryByDepartment:normalizeSalaryByDepartment(row.salaryByDepartment,department,salary),sortOrder:row.sortOrder??row.firstOrder??db.employees.length,supervisorId:row.supervisorId||null,isSupervisor:!!row.isSupervisor,allDays:!!row.allDays});added++;
+        db.employees.push({id:crypto.randomUUID(),name,phone:row.phone||'',designation:row.designation||'',address:row.address||'',dob:window.HRMSCore.parseDateLine(row.dob)||'',aadhaar:/^\d{12}$/.test(row.aadhaar||'')?row.aadhaar:'',uan:row.uan||'',sourceData:row.sourceData||{},department,salary,salaryByDepartment:normalizeSalaryByDepartment(row.salaryByDepartment,department,salary),sortOrder:row.sortOrder??row.firstOrder??db.employees.length,supervisorId:row.supervisorId||null,isSupervisor:!!row.isSupervisor,allDays:!!row.allDays});added++;
       }
     }
     const namdevSupervisorId=(db.supervisors||[]).find(x=>window.HRMSCore.employeeNameKey(x.name)===window.HRMSCore.employeeNameKey('Namdev Waghmare'))?.id||'sup-namdev-waghmare';
