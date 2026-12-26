@@ -260,10 +260,10 @@ function render() {
    const entries=db.attendance.filter(a=>String(a.date||'').startsWith(summaryMonth)&&attendanceMatchesEmployee(a,employee));
    const pCount=entries.filter(a=>a.status==='Present').length,aCount=entries.filter(a=>a.status==='Absent').length,hdCount=entries.filter(a=>a.status==='Half Day').length,total=pCount+hdCount/2;
    sumP+=pCount;sumA+=aCount;sumHD+=hdCount;sumDays+=total;
-   return '<tr><td>'+esc(employee.name)+'</td><td>'+esc(canonicalDepartmentName(employee.department||''))+'</td><td>'+pCount+'</td><td>'+aCount+'</td><td>'+hdCount+'</td><td><b>'+total.toFixed(1)+'</b></td></tr>';
+   return '<tr><td>'+esc(employee.name)+'</td><td>'+aCount+'</td><td>'+pCount+'</td><td>'+hdCount+'</td><td><b>'+total.toFixed(1)+'</b></td></tr>';
   });
-  const summaryTotal='<tr><th colspan="2">एकूण</th><th>'+sumP+'</th><th>'+sumA+'</th><th>'+sumHD+'</th><th>'+sumDays.toFixed(1)+'</th></tr>';
-  $('dashboardMonthlySummary').innerHTML=table(['कर्मचारी','विभाग','P','A','HD','Total Days'],summaryRows.concat(summaryTotal));
+  const summaryTotal='<tr><th>एकूण</th><th>'+sumA+'</th><th>'+sumP+'</th><th>'+sumHD+'</th><th>'+sumDays.toFixed(1)+'</th></tr>';
+  $('dashboardMonthlySummary').innerHTML=table(['कर्मचारी','A','P','HD','Total Days'],summaryRows.concat(summaryTotal));
   const filter = $('filterDate')?.value;
   const monthFilter = $('dashboardMonth')?.value || '';
   const records = [...db.attendance].filter(a => (!filter || a.date === filter) && (!monthFilter || String(a.date).startsWith(monthFilter)) && (!selectedDepartment || canonicalDepartmentName(a.department || '') === canonicalDepartmentName(selectedDepartment))).sort((a,b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name,'mr'));
