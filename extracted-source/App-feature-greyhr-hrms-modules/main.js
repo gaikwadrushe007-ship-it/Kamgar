@@ -499,6 +499,16 @@ app.whenReady().then(() => {
           if(!window.HRMSCore)failures.push('HRMS core missing');
           if(!document.getElementById('dashboardSearch'))failures.push('dashboard search missing');
           if(!document.getElementById('empDocs'))failures.push('employee document upload missing');
+          const navChecks=[['dashboard',''],['employees',''],['attendance',''],['import',''],['hrms','payroll'],['hrms','settings']];
+          for(const [view,tab] of navChecks){
+            const selector='.sidebar .nav[data-view="'+view+'"]'+(tab?'[data-hr-tab="'+tab+'"]':'');
+            const button=document.querySelector(selector);
+            if(!button){failures.push('navigation button missing: '+view+(tab?'/'+tab:''));continue;}
+            button.click();
+            const target=document.getElementById(view);
+            if(!target||target.classList.contains('hidden'))failures.push('navigation click failed: '+view+(tab?'/'+tab:''));
+            if(!button.classList.contains('active'))failures.push('navigation active state failed: '+view+(tab?'/'+tab:''));
+          }
           const checks=[['payroll',['hrForm','payEmployee','hrExcel','hrCsv']],['leave',['hrForm','leavePolicyForm']],['shift',['hrForm']],['approval',['hrContent']],['reports',['hrReportCsv','hrReportPrint']],['time',['otForm','holidayForm']],['settings',['hrForm','deptForm','userForm']],['self',['pinForm','portalLogin']]];
           for(const [tab,ids] of checks){window.hrmsRender(tab);for(const id of ids)if(!document.getElementById(id))failures.push(tab+': '+id+' missing');}
           const parsed=window.HRMSCore.parseAttendanceLine('Rohidas Pawar Present');
