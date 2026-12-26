@@ -112,3 +112,26 @@ img,canvas,svg{max-width:100%}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
 }
+
+
+/* Display refinements: stable desktop workspace, clear salary/settings navigation and zoom controls. */
+main{flex:1;min-width:0;width:auto}
+.sidebar nav{gap:9px}
+.nav[data-hr-tab]{font-weight:750}
+.nav[data-hr-tab="settings"]{border-color:#42658f55}
+.zoom-settings{border-color:#559dff66;background:linear-gradient(145deg,#172b49ee,#111d34f5)}
+.zoom-settings .panelhead{align-items:center}
+.zoom-value{display:inline-flex;align-items:center;justify-content:center;min-width:76px;padding:8px 13px;border-radius:10px;background:#0b1529;border:1px solid #559dff88;color:#8fc4ff;font-size:18px;font-variant-numeric:tabular-nums}
+.zoom-controls{align-items:center}
+.zoom-controls button{min-width:116px}
+#dashboard .quick-actions-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#dashboard .quick-action{min-width:0;min-height:86px}
+#dashboard .stats article{min-width:0;min-height:118px}
+@media(max-width:1050px){
+  main{padding:26px 22px}
+  #dashboard .quick-actions-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .zoom-controls button{flex:1}
+  #dashboard .quick-actions-grid{grid-template-columns:1fr}
+}

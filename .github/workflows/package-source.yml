@@ -1,0 +1,50 @@
+name: Package and validate Kamgar source ZIP
+
+on:
+  push:
+    branches:
+      - main
+      - fix/excel-two-sheet-zoom-display-dec26
+    paths:
+      - "extracted-source/App-feature-greyhr-hrms-modules/tests/ui-contract.test.js"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        working-directory: extracted-source/App-feature-greyhr-hrms-modules
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check renderer.js
+          node --check src/hrms-core.js
+      - name: Run regression tests
+        working-directory: extracted-source/App-feature-greyhr-hrms-modules
+        run: npm test
+      - name: Rebuild the existing source ZIP
+        run: |
+          cd extracted-source
+          zip -qr ../App-feature-greyhr-hrms-modules.zip App-feature-greyhr-hrms-modules
+      - name: Commit updated source ZIP
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add App-feature-greyhr-hrms-modules.zip
+          if git diff --cached --quiet; then
+            echo "Source ZIP already matches extracted source."
+            exit 0
+          fi
+          git commit -m "Update source ZIP with Excel, zoom and display fixes"
+          git push
