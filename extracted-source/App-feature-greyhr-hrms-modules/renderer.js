@@ -253,6 +253,17 @@ function render() {
   if(outstanding)notices.push(outstanding+' कर्मचाऱ्यांची आजची हजेरी नोंद बाकी');
   $('dashboardNotifications').innerHTML=notices.length?'<ul>'+notices.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'सध्या प्रलंबित सूचना नाहीत.';
   $('todayList').innerHTML = table(['नाव','विभाग','स्थिती'], departmentTodays.map(a => '<tr><td>' + esc(a.name) + '</td><td>' + esc(a.department || 'विभाग नेमलेला नाही') + '</td><td>' + esc(statusMr(a.status)) + '</td></tr>'));
+  const summaryMonth=$('dashboardMonth')?.value||today.slice(0,7);
+  const summaryEmployees=db.employees.filter(e=>!selectedDepartment||canonicalDepartmentName(e.department||'')===canonicalDepartmentName(selectedDepartment));
+  let sumP=0,sumA=0,sumHD=0,sumDays=0;
+  const summaryRows=summaryEmployees.map(employee=>{
+   const entries=db.attendance.filter(a=>String(a.date||'').startsWith(summaryMonth)&&attendanceMatchesEmployee(a,employee));
+   const pCount=entries.filter(a=>a.status==='Present').length,aCount=entries.filter(a=>a.status==='Absent').length,hdCount=entries.filter(a=>a.status==='Half Day').length,total=pCount+hdCount/2;
+   sumP+=pCount;sumA+=aCount;sumHD+=hdCount;sumDays+=total;
+   return '<tr><td>'+esc(employee.name)+'</td><td>'+esc(canonicalDepartmentName(employee.department||''))+'</td><td>'+pCount+'</td><td>'+aCount+'</td><td>'+hdCount+'</td><td><b>'+total.toFixed(1)+'</b></td></tr>';
+  });
+  const summaryTotal='<tr><th colspan="2">एकूण</th><th>'+sumP+'</th><th>'+sumA+'</th><th>'+sumHD+'</th><th>'+sumDays.toFixed(1)+'</th></tr>';
+  $('dashboardMonthlySummary').innerHTML=table(['कर्मचारी','विभाग','P','A','HD','Total Days'],summaryRows.concat(summaryTotal));
   const filter = $('filterDate')?.value;
   const monthFilter = $('dashboardMonth')?.value || '';
   const records = [...db.attendance].filter(a => (!filter || a.date === filter) && (!monthFilter || String(a.date).startsWith(monthFilter)) && (!selectedDepartment || (a.department || 'विभाग नेमलेला नाही') === selectedDepartment)).sort((a,b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name,'mr'));
