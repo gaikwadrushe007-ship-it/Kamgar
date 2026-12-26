@@ -292,27 +292,32 @@ app.whenReady().then(() => {
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'V R Enterprises';
     const sheet = workbook.addWorksheet('कामगार नोंदणी');
-    sheet.columns = [
-      {header:'अ.क्र.',key:'sr',width:9},
-      {header:'कामगाराचे पूर्ण नाव',key:'name',width:30},
-      {header:'पद / Designation',key:'designation',width:22},
-      {header:'मोबाईल नंबर',key:'phone',width:18},
-      {header:'जन्मतारीख',key:'dob',width:16},
-      {header:'आधार नंबर',key:'aadhaar',width:20},
-      {header:'UAN (PF)',key:'uan',width:18},
-      {header:'पूर्ण पत्ता',key:'address',width:42},
-      {header:'विभाग',key:'department',width:20},
-      {header:'Monthly Salary',key:'salary',width:18},
-      {header:'All Days',key:'allDays',width:12}
+    // Exact 37 source headings from the user's December 2025 workbook.
+    const sourceColumns = [
+      ['Sr No','sr',9],['Name of theEmployees','name',30],['Designation/Type of work done','designation',26],
+      ['Monthly Basic','monthlyBasic',16],['Monthly Special Allowance','monthlySpecialAllowance',23],['Monthly HRA','monthlyHra',16],
+      ['Week_Off','weekOff',12],['Monthly Gross A','monthlyGross',17],['present days','presentDays',14],
+      ['Prabhag','department',14],['OT Days','otDays',12],['Payable Basic','payableBasic',16],
+      ['Payable Special Allowance','payableSpecialAllowance',24],['PF Basic Salary','pfBasicSalary',17],
+      ['Payable HRA','payableHra',16],['Bonus 8.33%','bonus833',14],['Leave with wages 5.77%','leaveWithWages577',22],
+      ['Paid Leave 1%','paidLeave1',15],['Total Earning witout deduction','totalEarning',25],['PF Deduction','pfDeduction',16],
+      ['ESIC Deduction','esicDeduction',17],['PT','pt',10],['LWF','lwf',10],['Advance','advance',13],
+      ['TOTAL DEDUCTION','totalDeduction',19],['NET','net',13],['UAN','uan',18],[31,'monthDays',10],
+      ['PF Adjustment Days','pfAdjustmentDays',20],['ESIC Working Days','esicWorkingDays',19],['PF Eligible Salary','pfEligibleSalary',19],
+      ['ESIC Number','esicNumber',18],['ESIC Payable Days','esicPayableDays',19],['ESIC Gross Wages','esicGrossWages',19],
+      ['Original','original',14],['Salary Given','salaryGiven',16],['Difference (+/-)','difference',17]
     ];
-    sheet.addRow({sr:'',name:'',designation:'',phone:'',dob:'',aadhaar:'',uan:'',address:'',department:'',salary:'',allDays:''});
-    sheet.getRow(1).height = 28;
-    sheet.getRow(1).font = {bold:true,color:{argb:'FFFFFFFF'}};
-    sheet.getRow(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF263449'}};
-    sheet.getRow(1).alignment = {horizontal:'center',vertical:'middle',wrapText:true};
-    sheet.views = [{state:'frozen',ySplit:1}];
-    sheet.autoFilter = {from:{row:1,column:1},to:{row:2,column:11}};
-    sheet.dataValidations.add('K2:K501',{type:'list',allowBlank:true,formulae:['"Yes,No"']});
+    sheet.columns=sourceColumns.map(([header,key,width])=>({header,key,width}));
+    sheet.addRow(Object.fromEntries(sourceColumns.map(([,key])=>[key,''])));
+    sheet.getRow(1).height=42;
+    sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};
+    sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF263449'}};
+    sheet.getRow(1).alignment={horizontal:'center',vertical:'middle',wrapText:true};
+    sheet.getRow(2).alignment={vertical:'middle',wrapText:true};
+    sheet.views=[{state:'frozen',ySplit:1,xSplit:2}];
+    sheet.autoFilter={from:{row:1,column:1},to:{row:2,column:37}};
+    sheet.dataValidations.add('J2:J501',{type:'list',allowBlank:true,formulae:['"Office,Lonavala,C,D,F,G,H"']});
+    sheet.dataValidations.add('G2:G501',{type:'whole',operator:'between',allowBlank:true,formulae:[0,31]});
     await workbook.xlsx.writeFile(result.filePath);
     return {canceled:false,filePath:result.filePath};
   });
@@ -352,27 +357,49 @@ app.whenReady().then(() => {
     if (result.canceled || !result.filePaths[0]) return [];
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(result.filePaths[0]);
-    const sheet = workbook.getWorksheet('November') || workbook.worksheets.find(x => /november/i.test(x.name)) || workbook.worksheets[0];
-    if (!sheet) return [];
-    const norm = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('en-IN').replace(/[\p{P}\p{S}\s]+/gu,'');
-    const supervisors = SUPERVISOR_DEFS.map((x,i)=>({...x,sortOrder:i}));
-    const byKey = new Map();
-    for (const sup of supervisors) for (const alias of [sup.name,...(sup.aliases||[])]) byKey.set(norm(alias)+'|'+canonicalDepartmentKey(sup.department),sup);
-    let nameCol=5, deptCol=1, salaryCol=7, uanCol=-1, designationCol=-1, phoneCol=-1, dobCol=-1, aadhaarCol=-1, addressCol=-1, allDaysCol=-1, firstDataRow=2;
-    for(let r=1;r<=Math.min(sheet.rowCount,10);r++){
-      const vals=sheet.getRow(r).values.map(norm);
-      const n=vals.findIndex(x=>['name','employeename','कर्मचारिनाव','नाव','कामगाराचेपूर्णनाव','कामगाराचेनाव'].includes(x));
-      const d=vals.findIndex(x=>['zone','department','dept','विभाग','झोन'].includes(x));
-      const p=vals.findIndex(x=>['salary','sallary','monthlysalary','पगार','वेतन'].includes(x));
-      const u=vals.findIndex(x=>['uan','pfuan','uanumber','uanpf','यूएएन','पीएफयूएएन'].includes(x));
-      const designation=vals.findIndex(x=>['designation','position','jobtitle','पद','हुद्दा','पदdesignation'].includes(x));
-      const phone=vals.findIndex(x=>['phone','mobile','mobilenumber','मोबाईल','मोबाईलनंबर','मोबाइल','फोन'].includes(x));
-      const dob=vals.findIndex(x=>['dob','dateofbirth','जन्मतारीख','जन्मतारीख'].includes(x));
-      const aadhaar=vals.findIndex(x=>['aadhaar','aadharnumber','uid','आधार','आधारनंबर','आधारक्रमांक'].includes(x));
-      const address=vals.findIndex(x=>['address','fulladdress','पत्ता','पूर्णपत्ता'].includes(x));
-      const allDays=vals.findIndex(x=>['alldays','allattendance','सर्वदिवस','संपूर्णमहिना'].includes(x));
-      if(n>=0&&d>=0&&p>=0){nameCol=n;deptCol=d;salaryCol=p;uanCol=u;designationCol=designation;phoneCol=phone;dobCol=dob;aadhaarCol=aadhaar;addressCol=address;allDaysCol=allDays;firstDataRow=r+1;break;}
+    const norm = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('en-IN').replace(/[\\p{P}\\p{S}\\s]+/gu,'');
+    const aliases={
+      name:['name','employeename','nameoftheemployees','कामगाराचेनाव','कामगाराचेपूर्णनाव','नाव'],
+      department:['zone','department','dept','विभाग','झोन','prabhag'],
+      salary:['salary','sallary','monthlysalary','monthlygrossa','monthlybasic','पगार','वेतन'],
+      uan:['uan','pfuan','uanumber','uanpf','यूएएन','पीएफयूएएन'],
+      designation:['designation','position','jobtitle','designationtypeofworkdone','पद','हुद्दा'],
+      phone:['phone','mobile','mobilenumber','मोबाईलनंबर','फोन'],
+      dob:['dob','dateofbirth','जन्मतारीख'],aadhaar:['aadhaar','aadharnumber','uid','आधारनंबर','आधारक्रमांक'],
+      address:['address','fulladdress','पत्ता','पूर्णपत्ता'],allDays:['alldays','allattendance','सर्वदिवस','संपूर्णमहिना']
+    };
+    let sheet=null,headerRow=0,headers=[];
+    for(const candidate of workbook.worksheets){
+      for(let r=1;r<=Math.min(candidate.rowCount,15);r++){
+        const values=candidate.getRow(r).values.map(norm);
+        if(aliases.name.includes(values.find(x=>aliases.name.includes(x))) &&
+           values.some(x=>aliases.department.includes(x)) && values.some(x=>aliases.salary.includes(x))){
+          sheet=candidate;headerRow=r;headers=values;break;
+        }
+      }
+      if(sheet)break;
     }
+    if(!sheet)return {employees:[],supervisors:[],error:'नाव, Prabhag/विभाग आणि पगार ही शीर्षके असलेली शीट सापडली नाही.'};
+    const findCol=key=>headers.findIndex(x=>aliases[key].includes(x))+1;
+    const nameCol=findCol('name'),deptCol=findCol('department'),salaryCol=findCol('salary');
+    const uanCol=findCol('uan')-1,designationCol=findCol('designation')-1,phoneCol=findCol('phone')-1;
+    const dobCol=findCol('dob')-1,aadhaarCol=findCol('aadhaar')-1,addressCol=findCol('address')-1,allDaysCol=findCol('allDays')-1;
+    const firstDataRow=headerRow+1;
+    const sourceFieldMap=[
+      ['Sr No','srNo'],['Name of theEmployees','sourceName'],['Designation/Type of work done','sourceDesignation'],
+      ['Monthly Basic','monthlyBasic'],['Monthly Special Allowance','monthlySpecialAllowance'],['Monthly HRA','monthlyHra'],
+      ['Week_Off','weekOff'],['Monthly Gross A','monthlyGross'],['present days','presentDays'],['Prabhag','sourcePrabhag'],
+      ['OT Days','otDays'],['Payable Basic','payableBasic'],['Payable Special Allowance','payableSpecialAllowance'],
+      ['PF Basic Salary','pfBasicSalary'],['Payable HRA','payableHra'],['Bonus 8.33%','bonus833'],
+      ['Leave with wages 5.77%','leaveWithWages577'],['Paid Leave 1%','paidLeave1'],
+      ['Total Earning witout deduction','totalEarning'],['PF Deduction','pfDeduction'],['ESIC Deduction','esicDeduction'],
+      ['PT','pt'],['LWF','lwf'],['Advance','advance'],['TOTAL DEDUCTION','totalDeduction'],['NET','net'],
+      ['UAN','sourceUan'],['31','monthDays'],['PF Adjustment Days','pfAdjustmentDays'],
+      ['ESIC Working Days','esicWorkingDays'],['PF Eligible Salary','pfEligibleSalary'],['ESIC Number','esicNumber'],
+      ['ESIC Payable Days','esicPayableDays'],['ESIC Gross Wages','esicGrossWages'],['Original','original'],
+      ['Salary Given','salaryGiven'],['Difference (+/-)','difference']
+    ];
+    const sourceColumns=sourceFieldMap.map(([label,key])=>({key,column:headers.findIndex(x=>x===norm(label))+1}));
     const rows=[];
     const hasDarkRowFill = row => {
       let dark=false;
@@ -399,7 +426,8 @@ app.whenReady().then(() => {
       else if(activeDepartment&&canonicalDepartmentKey(department)!==activeDepartment){activeSupervisor=null;activeDepartment='';}
       const rawSalary=row.getCell(salaryCol).value;
       const salary=typeof rawSalary==='number'?rawSalary:Number(String(row.getCell(salaryCol).text||'').replace(/[^0-9.]/g,''));
-      rows.push({name:supervisor?supervisor.name:name,designation:designationCol>=0?String(row.getCell(designationCol).text||'').trim():'',phone:phoneCol>=0?String(row.getCell(phoneCol).text||'').trim():'',dob:dobCol>=0?(row.getCell(dobCol).value instanceof Date?[row.getCell(dobCol).value.getFullYear(),String(row.getCell(dobCol).value.getMonth()+1).padStart(2,'0'),String(row.getCell(dobCol).value.getDate()).padStart(2,'0')].join('-'):String(row.getCell(dobCol).text||'').trim()):'',aadhaar:aadhaarCol>=0?String(row.getCell(aadhaarCol).text||'').replace(/\D/g,'').slice(0,12):'',address:addressCol>=0?String(row.getCell(addressCol).text||'').trim():'',department,salary:Number.isFinite(salary)?salary:0,uan:uanCol>=0?String(row.getCell(uanCol).text||'').replace(/\D/g,'').slice(0,12):'',sortOrder:r,supervisorId:supervisor?supervisor.id:(activeDepartment===department?activeSupervisor:null),isSupervisor:!!supervisor,allDays:!supervisor&&(allDaysCol>=0?['yes','true','1','होय'].includes(norm(row.getCell(allDaysCol).text)):hasDarkRowFill(row))});
+      const sourceData=Object.fromEntries(sourceColumns.filter(x=>x.column>0).map(x=>[x.key,row.getCell(x.column).value instanceof Date?row.getCell(x.column).value.toISOString().slice(0,10):row.getCell(x.column).value??'']));
+      rows.push({name:supervisor?supervisor.name:name,designation:designationCol>=0?String(row.getCell(designationCol).text||'').trim():(sourceData.sourceDesignation||''),phone:phoneCol>=0?String(row.getCell(phoneCol).text||'').trim():'',dob:dobCol>=0?(row.getCell(dobCol).value instanceof Date?[row.getCell(dobCol).value.getFullYear(),String(row.getCell(dobCol).value.getMonth()+1).padStart(2,'0'),String(row.getCell(dobCol).value.getDate()).padStart(2,'0')].join('-'):String(row.getCell(dobCol).text||'').trim()):'',aadhaar:aadhaarCol>=0?String(row.getCell(aadhaarCol).text||'').replace(/\\D/g,'').slice(0,12):'',address:addressCol>=0?String(row.getCell(addressCol).text||'').trim():'',department,salary:Number.isFinite(salary)?salary:0,uan:uanCol>=0?String(row.getCell(uanCol).text||'').replace(/\\D/g,'').slice(0,12):String(sourceData.sourceUan||'').replace(/\\D/g,'').slice(0,12),sourceData,sortOrder:r,supervisorId:supervisor?supervisor.id:(activeDepartment===department?activeSupervisor:null),isSupervisor:!!supervisor,allDays:!supervisor&&(allDaysCol>=0?['yes','true','1','होय'].includes(norm(row.getCell(allDaysCol).text)):hasDarkRowFill(row))});
     }
     const latest=new Map();
     for(const row of rows){
@@ -408,6 +436,7 @@ app.whenReady().then(() => {
       else if(canonicalDepartmentKey(prior.department)===canonicalDepartmentKey(row.department)) {
         prior.uan=prior.uan||row.uan;
         prior.designation=prior.designation||row.designation;
+        prior.sourceData={...(prior.sourceData||{}),...(row.sourceData||{})};
         prior.salary+=row.salary;
         prior.allDays=prior.allDays||row.allDays;
         prior.salaryByDepartment[canonicalDepartmentKey(row.department)]=prior.salary;
