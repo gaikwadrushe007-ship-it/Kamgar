@@ -328,25 +328,32 @@ app.whenReady().then(() => {
     const employees = Array.isArray(payload?.employees) ? payload.employees : [];
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'KAMGAR HAJERI';
-    const sheet = workbook.addWorksheet('कामगार नोंदणी');
-    sheet.columns = [
-      {header:'अ.क्र.',key:'sr',width:9},
-      {header:'कामगाराचे पूर्ण नाव',key:'name',width:30},
-      {header:'पद / Designation',key:'designation',width:22},
-      {header:'मोबाईल नंबर',key:'phone',width:18},
-      {header:'जन्मतारीख',key:'dob',width:16},
-      {header:'आधार नंबर',key:'aadhaar',width:20},
-      {header:'UAN (PF)',key:'uan',width:18},
-      {header:'पूर्ण पत्ता',key:'address',width:48},
-      {header:'विभाग',key:'department',width:22},
-      {header:'Monthly Salary',key:'salary',width:18},
-      {header:'All Days',key:'allDays',width:12}
+    const sheet=workbook.addWorksheet('कामगार नोंदणी');
+    const fields=[
+      ['Sr No','srNo'],['Name of theEmployees','sourceName'],['Designation/Type of work done','sourceDesignation'],
+      ['Monthly Basic','monthlyBasic'],['Monthly Special Allowance','monthlySpecialAllowance'],['Monthly HRA','monthlyHra'],
+      ['Week_Off','weekOff'],['Monthly Gross A','monthlyGross'],['present days','presentDays'],['Prabhag','sourcePrabhag'],
+      ['OT Days','otDays'],['Payable Basic','payableBasic'],['Payable Special Allowance','payableSpecialAllowance'],
+      ['PF Basic Salary','pfBasicSalary'],['Payable HRA','payableHra'],['Bonus 8.33%','bonus833'],
+      ['Leave with wages 5.77%','leaveWithWages577'],['Paid Leave 1%','paidLeave1'],
+      ['Total Earning witout deduction','totalEarning'],['PF Deduction','pfDeduction'],['ESIC Deduction','esicDeduction'],
+      ['PT','pt'],['LWF','lwf'],['Advance','advance'],['TOTAL DEDUCTION','totalDeduction'],['NET','net'],
+      ['UAN','sourceUan'],['31','monthDays'],['PF Adjustment Days','pfAdjustmentDays'],
+      ['ESIC Working Days','esicWorkingDays'],['PF Eligible Salary','pfEligibleSalary'],['ESIC Number','esicNumber'],
+      ['ESIC Payable Days','esicPayableDays'],['ESIC Gross Wages','esicGrossWages'],['Original','original'],
+      ['Salary Given','salaryGiven'],['Difference (+/-)','difference']
     ];
-    sheet.addRows(employees.map((e,i)=>({sr:i+1,name:e.name||'',designation:e.designation||'',phone:e.phone||'',dob:e.dob||'',aadhaar:e.aadhaar||'',uan:e.uan||'',address:e.address||'',department:e.department||department,salary:Number(e.salary||0),allDays:e.allDays===true?'Yes':'No'})));
-    sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};
+    sheet.columns=fields.map(([header,key])=>({header,key,width:Math.max(14,Math.min(28,header.length+3))}));
+    sheet.addRows(employees.map((e,i)=>{
+      const d={...(e.sourceData||{})};d.srNo=i+1;d.sourceName=e.name||d.sourceName||'';
+      d.sourceDesignation=e.designation||d.sourceDesignation||'';d.sourcePrabhag=e.department||d.sourcePrabhag||'';
+      d.sourceUan=e.uan||d.sourceUan||'';if(e.salary!==undefined&&e.salary!==null)d.monthlyGross=Number(e.salary||0);return d;
+    }));
+    sheet.getRow(1).height=42;sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};
     sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF263449'}};
-    sheet.views=[{state:'frozen',ySplit:1}];
-    sheet.autoFilter={from:{row:1,column:1},to:{row:1,column:11}};
+    sheet.getRow(1).alignment={horizontal:'center',vertical:'middle',wrapText:true};
+    sheet.views=[{state:'frozen',ySplit:1,xSplit:2}];sheet.autoFilter={from:{row:1,column:1},to:{row:1,column:37}};
+    sheet.columns.forEach(col=>{col.alignment={vertical:'middle',wrapText:true};});
     const result=await dialog.showSaveDialog({title:'विभागनिहाय कामगार Excel जतन करा',defaultPath:'Kamgar-Register-'+department.replace(/[^a-z0-9\u0900-\u097f-]/gi,'_')+'.xlsx',filters:[{name:'Excel Workbook',extensions:['xlsx']}]});
     if(result.canceled||!result.filePath)return {canceled:true};
     await workbook.xlsx.writeFile(result.filePath);
