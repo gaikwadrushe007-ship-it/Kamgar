@@ -64,3 +64,9 @@ test('PF wage applies the 50 percent allowance rule to entered salary components
  assert.ok(renderer.includes('name="pfAllowances"'));
  assert.ok(renderer.includes('basicDa+Math.max(0,pfAllowances-Number(payrollInput.gross||0)*0.5)'));
 });
+
+test('monthly department dashboard summary has its own grid area above backup controls',()=>{
+ assert.ok(css.includes('"monthly monthly"'));
+ assert.ok(css.includes('#dashboard>.panel:nth-child(6){grid-area:monthly}'));
+ assert.ok(css.includes('#dashboard>.panel:nth-child(7){grid-area:backup}'));
+});
