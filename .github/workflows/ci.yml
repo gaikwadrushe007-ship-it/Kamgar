@@ -1,0 +1,46 @@
+name: Kamgar Hajeri CI
+
+on:
+  push:
+    branches:
+      - main
+      - "develop/**"
+      - "ci/**"
+      - "feature/**"
+      - "fix/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kamgar-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Windows syntax and tests
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: extracted-source/App-feature-greyhr-hrms-modules
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check renderer.js
+          node --check src/hrms-core.js
+      - name: Run automated tests
+        run: npm test
