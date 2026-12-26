@@ -727,7 +727,7 @@ function hrmsRender(tab){
   const worker=db.employees.find(e=>e.id===x.employeeId)||{};
   const money=value=>'₹'+Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   const earnings=[['मूळ वेतन / Gross',x.gross],['ओव्हरटाईम / OT',x.overtimePay],['एकूण मिळकत',Number(x.gross||0)+Number(x.overtimePay||0)]];
-  const deductions=[['PF Wage',x.pfWage??x.gross],['PF कपात',x.pf],['ESI कपात',x.esi],['व्यावसायिक कर / PT',x.pt],['जुनी Advance',x.oldAdvance],['नवीन Advance',x.advance],['Advance कपात',x.advanceCut],['इतर कपात',x.other]];
+  const deductions=[['PF कपात',x.pf],['ESI कपात',x.esi],['व्यावसायिक कर / PT',x.pt],['जुनी Advance',x.oldAdvance],['नवीन Advance',x.advance],['Advance कपात',x.advanceCut],['इतर कपात',x.other]];
   const company=h.company||{};
   const safe=v=>esc(v==null?'':String(v));
   const w=window.open('','_blank');if(!w)return alert('Print विंडो उघडता आली नाही.');
@@ -737,25 +737,25 @@ function hrmsRender(tab){
    html,body{margin:0;padding:0;background:#fff;color:#18263c;font-family:Arial,"Noto Sans Devanagari",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
    .sheet{width:210mm;height:297mm;padding:9mm 10mm}
    .slip{height:143mm;width:100%;border:1.2px solid #9aa9bd;border-radius:3mm;overflow:hidden;position:relative;background:#fff}
-   .top{background:#102b4e;color:#fff;padding:7mm 8mm 5mm;display:flex;justify-content:space-between;align-items:center;border-bottom:2mm solid #2e80c8}
+   .top{background:#102b4e;color:#fff;padding:5mm 8mm 3mm;display:flex;justify-content:space-between;align-items:center;border-bottom:2mm solid #2e80c8}
    .company-brand{display:flex;align-items:center;gap:3mm}.company-logo{width:14mm;height:14mm;object-fit:contain;border-radius:2mm;background:#fff;padding:1mm}.company{font-size:19px;font-weight:800;letter-spacing:.2px}.sub{font-size:9px;color:#d5e6f8;margin-top:2mm}
    .sliptag{text-align:right;font-size:17px;font-weight:800}.sliptag small{display:block;font-size:9px;font-weight:500;margin-top:2mm;color:#d5e6f8}
-   .meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm;padding:5mm 7mm 3mm}
-   .field{border:1px solid #d8e0eb;border-radius:2mm;padding:2.3mm 3mm;min-height:14mm}
+   .meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2mm;padding:3mm 7mm 2mm}
+   .field{border:1px solid #d8e0eb;border-radius:2mm;padding:1.7mm 2.5mm;min-height:11mm}
    .field label{display:block;font-size:8px;color:#64748b;margin-bottom:1.3mm}.field strong{font-size:11px;color:#172b46}
    .section-title{margin:1mm 7mm 2mm;font-size:10px;font-weight:800;color:#174c7d}
    table{width:calc(100% - 14mm);margin:0 7mm;border-collapse:collapse;font-size:9px}
    th{background:#eaf2fa;color:#244765;text-align:left;font-size:7.5px}
-   th,td{border:1px solid #d5deea;padding:1.45mm 1.8mm;font-size:7.6px}
+   th,td{border:1px solid #d5deea;padding:1mm 1.5mm;font-size:7.2px}
    td.amount,th.amount{text-align:right;font-variant-numeric:tabular-nums}
    .paygrid{display:grid;grid-template-columns:1fr 1fr;gap:3mm;margin:0 7mm}.paygrid table{width:100%;margin:0}.paygrid td:first-child{width:68%}
-   .net{margin:4mm 7mm 0;padding:3mm 4mm;border:1px solid #78a9d1;border-radius:2mm;background:#eef6fc;display:flex;justify-content:space-between;align-items:center}
+   .net{margin:3mm 7mm 0;padding:2mm 4mm;border:1px solid #78a9d1;border-radius:2mm;background:#eef6fc;display:flex;justify-content:space-between;align-items:center}
    .net span{font-size:11px;font-weight:800;color:#174c7d}.net strong{font-size:19px;color:#102b4e}
-   .words{margin:2mm 7mm 0;font-size:8px;color:#53657a}
+   .words{margin:1.5mm 7mm 0;font-size:7.5px;color:#53657a}
    .foot{position:absolute;left:7mm;right:7mm;bottom:5mm;display:flex;justify-content:space-between;align-items:flex-end;gap:8mm}
    .note{font-size:7.5px;color:#65758a;max-width:75mm}
    .sign{width:38mm;text-align:center;border-top:1px solid #52657c;padding-top:2mm;font-size:8px;color:#3d5068}
-   .stamp{width:35mm;height:25mm;border:1px dashed #8294a9;border-radius:2mm;display:flex;align-items:center;justify-content:center;text-align:center;color:#8294a9;font-size:8px}
+   .stamp{width:35mm;height:22mm;border:1px dashed #8294a9;border-radius:2mm;display:flex;align-items:center;justify-content:center;text-align:center;color:#8294a9;font-size:8px}
    .creator{position:absolute;right:7mm;top:2mm;font-size:6.5px;color:#9eb5ce}
    @media print{body{background:#fff}.sheet{break-after:avoid-page}}
   </style></head><body><main class="sheet"><section class="slip">
@@ -767,7 +767,7 @@ function hrmsRender(tab){
     <div class="field"><label>पद / DESIGNATION</label><strong>${safe(worker.designation||'')}</strong></div>
     <div class="field"><label>UAN</label><strong>${safe(worker.uan||x.uan||'')}</strong></div>
     <div class="field"><label>पगाराचे दिवस / PAID DAYS</label><strong>${Number(x.paidDays||0)} / ${Number(x.monthDays||0)}</strong></div>
-    <div class="field"><label>कर्मचारी क्रमांक</label><strong>${safe(worker.employeeCode||'-')}</strong></div>
+    <div class="field"><label>PF Wage</label><strong>${money(x.pfWage??x.gross)}</strong></div>
    </div>
    <div class="section-title">पगार तपशील / EARNINGS & DEDUCTIONS</div>
    <div class="paygrid"><table><thead><tr><th colspan="2">मिळकत / EARNINGS</th></tr></thead><tbody>
