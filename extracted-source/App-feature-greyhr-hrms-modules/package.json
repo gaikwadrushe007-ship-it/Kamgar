@@ -9,7 +9,7 @@
     "start": "electron .",
     "dist:win": "electron-builder --win nsis --publish never",
     "test": "node --test",
-    "test:smoke": "electron . --headless --disable-gpu --no-sandbox --smoke-test"
+    "test:smoke": "electron . --disable-gpu --no-sandbox --smoke-test"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
