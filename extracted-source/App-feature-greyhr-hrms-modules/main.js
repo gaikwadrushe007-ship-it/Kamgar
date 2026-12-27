@@ -5,6 +5,8 @@ const Database = require('better-sqlite3');
 const ExcelJS = require('exceljs');
 const { createWorker } = require('tesseract.js');
 const HRMSCore = require('./src/hrms-core');
+// Disable GPU compositing on affected Windows drivers; it can leave Electron hit-testing unresponsive.
+app.disableHardwareAcceleration();
 const smokeTest = process.argv.includes('--smoke-test');
 const smokeUserDataPath = path.join(app.getPath('temp'), 'kamgar-hajeri-smoke-' + process.pid);
 if (smokeTest) { app.disableHardwareAcceleration(); app.setPath('userData', smokeUserDataPath); fs.mkdirSync(smokeUserDataPath,{recursive:true}); }
@@ -499,6 +501,14 @@ app.whenReady().then(() => {
           if(!window.HRMSCore)failures.push('HRMS core missing');
           if(!document.getElementById('dashboardSearch'))failures.push('dashboard search missing');
           if(!document.getElementById('empDocs'))failures.push('employee document upload missing');
+          // Check physical pointer hit targets, not only synthetic HTMLElement.click().
+          for(const selector of ['.sidebar .nav[data-view="dashboard"]','.sidebar .nav[data-view="employees"]','.sidebar .nav[data-view="attendance"]','.quick-action[data-goto="employees"]']){
+            const button=document.querySelector(selector);
+            if(!button)continue;
+            const rect=button.getBoundingClientRect();
+            const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+            if(!hit||!(hit===button||button.contains(hit)))failures.push('pointer hit-test blocked: '+selector+' by '+(hit?.tagName||'none')+'#'+(hit?.id||''));
+          }
           const navChecks=[['dashboard',''],['employees',''],['attendance',''],['import',''],['hrms','payroll'],['hrms','settings']];
           for(const [view,tab] of navChecks){
             const selector='.sidebar .nav[data-view="'+view+'"]'+(tab?'[data-hr-tab="'+tab+'"]':'');
