@@ -260,3 +260,14 @@ select option:checked{
 select option:disabled{
   color:#758eaf;
 }
+
+
+/* Windows Electron reliability: keep interactive hit-testing on a flat compositing layer. */
+html,body,.sidebar,main,.view,.panel,.stats,.stats article,.quick-actions,.quick-actions-grid,.quick-action,.nav,button{
+  transform:none!important;
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+button,.nav,a,input,select,textarea,[role="button"]{pointer-events:auto!important}
+button::before,button::after,.nav::before,.nav::after{pointer-events:none!important}
