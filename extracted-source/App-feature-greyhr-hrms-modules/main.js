@@ -207,7 +207,7 @@ async function buildExcel(data, filePath) {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1220, height: 850, minWidth: 900, minHeight: 650,
-    backgroundColor: '#080d1b', show: !smokeTest,
+    backgroundColor: '#080d1b', show: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -505,9 +505,11 @@ app.whenReady().then(() => {
           for(const selector of ['.sidebar .nav[data-view="dashboard"]','.sidebar .nav[data-view="employees"]','.sidebar .nav[data-view="attendance"]','.quick-action[data-goto="employees"]']){
             const button=document.querySelector(selector);
             if(!button)continue;
+            button.scrollIntoView({block:'center',inline:'center'});
             const rect=button.getBoundingClientRect();
             const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
-            if(!hit||!(hit===button||button.contains(hit)))failures.push('pointer hit-test blocked: '+selector+' by '+(hit?.tagName||'none')+'#'+(hit?.id||''));
+            if(rect.width<=0||rect.height<=0)failures.push('pointer target has no visible area: '+selector+' rect='+JSON.stringify({x:rect.x,y:rect.y,width:rect.width,height:rect.height}));
+            else if(!hit||!(hit===button||button.contains(hit)))failures.push('pointer hit-test blocked: '+selector+' by '+(hit?.tagName||'none')+'#'+(hit?.id||'')+' rect='+JSON.stringify({x:rect.x,y:rect.y,width:rect.width,height:rect.height,viewport:{width:innerWidth,height:innerHeight}}));
           }
           const navChecks=[['dashboard',''],['employees',''],['attendance',''],['import',''],['hrms','payroll'],['hrms','settings']];
           for(const [view,tab] of navChecks){
