@@ -612,6 +612,19 @@ app.whenReady().then(() => {
             selector.value=supervisorId;await selector.onchange();
           };
           await assignEmployee(smokeName,'Office','sup-jagdish-pagare');
+          const smokeEmployeeRow=[...document.querySelectorAll('#employeeList tbody tr')].find(tr=>tr.cells[0]?.textContent.trim()===smokeName);
+          const editEmployeeButton=smokeEmployeeRow?.querySelector('[data-empedit]');
+          if(!editEmployeeButton)failures.push('Employee edit action missing');
+          else{
+            editEmployeeButton.click();
+            const editForm=document.getElementById('employeeEditForm');
+            editForm.elements.namedItem('editEmployeeSalary').value='19000';
+            editForm.elements.namedItem('editEmployeePhone').value='9876543210';
+            editForm.elements.namedItem('editEmployeeAddress').value='Pune';
+            await editForm.onsubmit({preventDefault(){},target:editForm});
+            const edited=(await window.attendanceAPI.read()).employees.filter(employee=>employee.name===smokeName);
+            if(edited.length!==1||Number(edited[0]?.salary)!==19000||edited[0]?.phone!=='9876543210')failures.push('Employee edit did not update the existing record');
+          }
           document.getElementById('empName').value='Other Team Employee';
           document.getElementById('empSalary').value='17000';
           document.getElementById('empDepartment').value='C';
