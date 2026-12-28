@@ -521,6 +521,8 @@ app.whenReady().then(() => {
           sheet.addRow(['Vaibhav Ambhore','C',10000]);
           sheet.addRow(['Ajay More','F',11000]);
           sheet.addRow(['Rohan Gevande','G',12000]);
+          sheet.addRow(['Aadesh Chitnis','H',0]);
+          sheet.addRow(['Aadesh Chitnis','H',0]);
           await workbook.xlsx.writeFile(smokeExcelPath);
           const updatedWorkbook=new ExcelJS.Workbook();const updatedSheet=updatedWorkbook.addWorksheet('Roster');
           updatedSheet.addRow(['Name','Department','Salary']);
@@ -536,6 +538,8 @@ app.whenReady().then(() => {
           updatedSheet.addRow(['Vaibhav Ambhore','C',10000]);
           updatedSheet.addRow(['Ajay More','F',11000]);
           updatedSheet.addRow(['Rohan Gevande','G',12000]);
+          updatedSheet.addRow(['Aadesh Chitnis','H',0]);
+          updatedSheet.addRow(['Aadesh Chitnis','H',0]);
           await updatedWorkbook.xlsx.writeFile(smokeExcelUpdatePath);smokeWorkbookCreated=true;
         }
         const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs'),employeeDocumentsList:!!document.getElementById('employeeDocumentsList')})`);
@@ -709,6 +713,7 @@ app.whenReady().then(() => {
             if(officeCorrections.some(name=>!importedState.employees.some(employee=>employee.name===name&&employee.department==='Office')))failures.push('Fixed Office team department corrections failed during Excel import');
             const dipakSecondTeam=['Vaibhav Ambhore','Ajay More','Rohan Gevande'];
             if(dipakSecondTeam.some(name=>!importedState.employees.some(employee=>employee.name===name&&employee.supervisorId==='sup-dipak-shendge')))failures.push('Dipak Shendge second team mapping failed');
+            if(importedState.employees.filter(employee=>employee.name==='Aadesh Chitnis').length!==1)failures.push('Duplicate Aadesh Chitnis employee rows were not merged');
           }
           window.hrmsRender('payroll');
           const payrollForm=document.getElementById('hrForm'),payrollState=await window.attendanceAPI.read();
