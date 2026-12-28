@@ -502,6 +502,8 @@ app.whenReady().then(() => {
   });
   const mainWindow=createWindow();
   if(smokeTest){
+    mainWindow.webContents.on('console-message',(_event,details)=>console.error('Renderer console:',details?.level,details?.message));
+    mainWindow.webContents.on('unresponsive',()=>console.error('Renderer became unresponsive during smoke test'));
     let attempts=0,smokeFinished=false,hardTimeout,smokeWorkbookCreated=false;
     const finish=(code)=>{if(smokeFinished)return;smokeFinished=true;if(hardTimeout)clearTimeout(hardTimeout);try{if(database){database.close();database=null;}}catch{}try{fs.rmSync(smokeUserDataPath,{recursive:true,force:true});}catch{}app.exit(code);};
     hardTimeout=setTimeout(()=>{console.error('HRMS smoke test timed out');finish(1);},30000);
