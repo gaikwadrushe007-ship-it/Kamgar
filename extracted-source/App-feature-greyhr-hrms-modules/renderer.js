@@ -257,6 +257,28 @@ function supervisorOptions(employee) {
   if(employee.isSupervisor) return '<option value="'+esc(employee.id)+'" selected>स्वतः सुपरवायझर</option>';
   return '<option value="">टीम निवडा</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(employee.supervisorId===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
+function applyKnownDepartmentAssignments(){
+  const overrides=[
+    ['Bhagvan Deahmukh','Bhagwan Deshmukh'],['Bhagwan Deshmukh','Bhagwan Deshmukh'],
+    ['Rushikesh Gaikwad','Rishikesh Gaikwad'],['Rishikesh Gaikwad','Rishikesh Gaikwad'],
+    ['Sunil Kuchekar','Sunil Kuchekar'],['Ankush Shinde','Ankush Shinde'],
+    ['Mavshi','Mavshi'],['Laxmi Mavshi','Laxmi Mavshi']
+  ];
+  const byKey=new Map(overrides.map(([source,name])=>[window.HRMSCore.employeeNameKey(source),name]));
+  const moved=new Map();
+  db.employees.forEach(employee=>{
+    const canonical=byKey.get(window.HRMSCore.employeeNameKey(employee.name));
+    if(!canonical)return;
+    employee.name=canonical;
+    employee.department='Office';
+    employee.salaryByDepartment=normalizeSalaryByDepartment(employee.salaryByDepartment,'Office',employee.salary);
+    moved.set(window.HRMSCore.employeeNameKey(canonical),canonical);
+  });
+  db.attendance.forEach(record=>{
+    const canonical=byKey.get(window.HRMSCore.employeeNameKey(record.name));
+    if(canonical){record.name=canonical;record.department='Office';}
+  });
+}
 function applyKnownSupervisorAssignments(){
   const supervisors=db.supervisors||DEFAULT_SUPERVISORS;
   const dipakId=supervisors.find(x=>window.HRMSCore.employeeNameKey(x.name)===window.HRMSCore.employeeNameKey('Dipak Shendge'))?.id;
@@ -547,6 +569,7 @@ $('importEmployeeExcel').onclick = async () => {
     const removedRaju=db.employees.filter(employee=>window.HRMSCore.employeeNameKey(employee.name)===window.HRMSCore.employeeNameKey('Raju Jadhav')&&employee.supervisorId===namdevSupervisorId&&!importedKeys.has(window.HRMSCore.employeeNameKey(employee.name))).length;
     db.employees=db.employees.filter(employee=>!(window.HRMSCore.employeeNameKey(employee.name)===window.HRMSCore.employeeNameKey('Raju Jadhav')&&employee.supervisorId===namdevSupervisorId&&!importedKeys.has(window.HRMSCore.employeeNameKey(employee.name))));
     db.employees.forEach((employee,index)=>{if(!importedKeys.has(window.HRMSCore.employeeNameKey(canonicalEmployeeName(employee.name)))) employee.sortOrder=100000+index;});
+    applyKnownDepartmentAssignments();
     migrateAndDeduplicateEmployees();
     applyKnownSupervisorAssignments();
     db.attendance.forEach(record=>{if(!record.supervisorId){const employee=findEmployeeByName(record.name,record.department||'')||findEmployeeByName(record.name);if(employee)record.supervisorId=employee.supervisorId||null;}});
@@ -677,6 +700,8 @@ $('restoreBtn').onclick = async () => {
   db.employees = db.employees.map((e,i) => ({...e,dob:e.dob||'',id:e.id||crypto.randomUUID(),salary:Number(e.salary||0),department:canonicalDepartmentName(e.department||'विभाग नेमलेला नाही'),sortOrder:e.sortOrder??i,supervisorId:e.supervisorId||null}));
   db.attendance = db.attendance.map(a => ({...a,id:a.id||crypto.randomUUID(),department:canonicalDepartmentName(a.department||'')}));
   await window.attendanceAPI.backupSnapshot(db);
+  migrateAndDeduplicateEmployees();
+  applyKnownDepartmentAssignments();
   migrateAndDeduplicateEmployees();
   applyKnownSupervisorAssignments();
   db.hrms = {leaves:[],shifts:[],payroll:[],approvals:[],overtime:[],holidays:[],users:[],company:{pfRate:12,esiRate:0,pt:0,pfWageCeiling:25000},...(db.hrms||{})};
