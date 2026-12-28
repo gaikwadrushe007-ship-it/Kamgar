@@ -23,7 +23,7 @@ async function applyAppZoom(nextFactor){
 }
 document.addEventListener('wheel',event=>{if(!event.ctrlKey)return;event.preventDefault();void applyAppZoom(appZoomFactor+(event.deltaY<0?.05:-.05));},{passive:false});
 void applyAppZoom(appZoomFactor);
-const HRMS_ROLE_ACCESS={Admin:{views:['dashboard','employees','attendance','import','hrms'],tabs:['payroll','leave','shift','approval','reports','time','self','settings']},HR:{views:['dashboard','employees','attendance','import','hrms'],tabs:['payroll','leave','shift','approval','reports','time','self']},Manager:{views:['dashboard','attendance','employees','hrms'],tabs:['leave','approval','reports','time','self']},Employee:{views:['hrms'],tabs:['self']}};
+const HRMS_ROLE_ACCESS={Admin:{views:['dashboard','employees','attendance','import','hrms'],tabs:['payroll','leave','shift','approval','reports','time','self','settings']},HR:{views:['dashboard','employees','attendance','import','hrms'],tabs:['payroll','leave','shift','approval','reports','time','self']},Manager:{views:['dashboard','attendance','employees','hrms'],tabs:['leave','approval','reports','time','self']},Supervisor:{views:['dashboard'],tabs:[]},Employee:{views:['hrms'],tabs:['self']}};
 const DEFAULT_DEPARTMENTS = ['Office','Lonavala','C','D','F','G','H','विभाग नेमलेला नाही'];
 let DEPARTMENTS = [...DEFAULT_DEPARTMENTS];
 const DEFAULT_SUPERVISORS = [
@@ -251,28 +251,43 @@ function supervisorOptions(employee) {
   if(employee.isSupervisor) return '<option value="'+esc(employee.id)+'" selected>स्वतः सुपरवायझर</option>';
   return '<option value="">टीम निवडा</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(employee.supervisorId===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
+function getVisibleEmployees(){
+  if(activeHrmsUser?.role!=='Supervisor')return db.employees;
+  return db.employees.filter(employee=>!employee.isSupervisor&&employee.supervisorId===activeHrmsUser.supervisorId);
+}
+function getVisibleAttendance(){
+  if(activeHrmsUser?.role!=='Supervisor')return db.attendance;
+  const ids=new Set(getVisibleEmployees().map(employee=>employee.id));
+  return db.attendance.filter(record=>{
+    if(record.supervisorId===activeHrmsUser.supervisorId)return true;
+    const employee=findEmployeeByName(record.name,record.department||'');
+    return !!employee&&ids.has(employee.id);
+  });
+}
 function render() {
+  const visibleEmployees=getVisibleEmployees(),visibleAttendance=getVisibleAttendance();
   DEPARTMENTS = [...new Set([...DEFAULT_DEPARTMENTS, ...((db?.hrms?.company?.departments)||[]), ...(db?.employees || []).map(e => String(e.department || '').trim()).filter(Boolean)].map(canonicalDepartmentName).filter(Boolean))];
-  const todays = db.attendance.filter(a => a.date === today);
+  const todays = visibleAttendance.filter(a => a.date === today);
   fillDepartmentSelects();
   const selectedDepartment = $('dashboardDepartment')?.value || '';
   const employeeDepartmentFilter = $('employeeListDepartment')?.value || '';
   const departmentTodays = todays.filter(a => !selectedDepartment || canonicalDepartmentName(a.department || '') === canonicalDepartmentName(selectedDepartment));
-  $('totalEmployees').textContent = db.employees.filter(e => !selectedDepartment || canonicalDepartmentName(e.department || '') === canonicalDepartmentName(selectedDepartment)).length;
+  $('totalEmployees').textContent = visibleEmployees.filter(e => !selectedDepartment || canonicalDepartmentName(e.department || '') === canonicalDepartmentName(selectedDepartment)).length;
   const attendanceSummary = getDepartmentAttendanceSummary(
-    db.employees.filter(e => !selectedDepartment || canonicalDepartmentName(e.department || '') === canonicalDepartmentName(selectedDepartment)),
+    visibleEmployees.filter(e => !selectedDepartment || canonicalDepartmentName(e.department || '') === canonicalDepartmentName(selectedDepartment)),
     departmentTodays
   );
   $('presentToday').textContent = attendanceSummary.present;
   $('absentToday').textContent = attendanceSummary.absent;
-  $('totalRecords').textContent = db.attendance.length;
+  $('totalRecords').textContent = visibleAttendance.length;
   const searchBox=$('dashboardSearch'),query=String(searchBox?.value||'').trim().toLocaleLowerCase('mr-IN');
-  const searchResults=query?db.employees.filter(e=>[e.name,e.department,e.phone].some(v=>String(v||'').toLocaleLowerCase('mr-IN').includes(query))).slice(0,25):[];
+  const searchResults=query?visibleEmployees.filter(e=>[e.name,e.department,e.phone].some(v=>String(v||'').toLocaleLowerCase('mr-IN').includes(query))).slice(0,25):[];
   $('dashboardSearchResults').innerHTML=query?table(['कर्मचारी','विभाग','मोबाईल'],searchResults.map(e=>'<tr><td>'+esc(e.name)+'</td><td>'+esc(e.department||'')+'</td><td>'+esc(e.phone||'')+'</td></tr>')):'नाव, विभाग किंवा मोबाईलने कर्मचारी शोधा.';
   if(searchBox)searchBox.oninput=render;
-  const pendingLeaves=(db.hrms?.leaves||[]).filter(x=>['Pending','Processing'].includes(x.status)).length;
-  const pendingOT=(db.hrms?.overtime||[]).filter(x=>x.status==='Pending').length;
-  const departmentEmployees=db.employees.filter(e=>!selectedDepartment||canonicalDepartmentName(e.department||'')===canonicalDepartmentName(selectedDepartment));
+  const visibleIds=new Set(visibleEmployees.map(employee=>employee.id));
+  const pendingLeaves=(db.hrms?.leaves||[]).filter(x=>['Pending','Processing'].includes(x.status)&&(activeHrmsUser?.role!=='Supervisor'||visibleIds.has(x.employeeId))).length;
+  const pendingOT=(db.hrms?.overtime||[]).filter(x=>x.status==='Pending'&&(activeHrmsUser?.role!=='Supervisor'||visibleIds.has(x.employeeId))).length;
+  const departmentEmployees=visibleEmployees.filter(e=>!selectedDepartment||canonicalDepartmentName(e.department||'')===canonicalDepartmentName(selectedDepartment));
   const outstanding=attendanceSummary.outstanding;
   const notices=[];
   if(pendingLeaves)notices.push(pendingLeaves+' रजा अर्ज मंजुरीसाठी प्रलंबित');
@@ -281,10 +296,10 @@ function render() {
   $('dashboardNotifications').innerHTML=notices.length?'<ul>'+notices.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'सध्या प्रलंबित सूचना नाहीत.';
   $('todayList').innerHTML = table(['नाव','विभाग','स्थिती'], departmentTodays.map(a => '<tr><td>' + esc(a.name) + '</td><td>' + esc(a.department || 'विभाग नेमलेला नाही') + '</td><td>' + esc(statusMr(a.status)) + '</td></tr>'));
   const summaryMonth=$('dashboardMonth')?.value||today.slice(0,7);
-  const summaryEmployees=db.employees.filter(e=>!selectedDepartment||canonicalDepartmentName(e.department||'')===canonicalDepartmentName(selectedDepartment));
+  const summaryEmployees=visibleEmployees.filter(e=>!selectedDepartment||canonicalDepartmentName(e.department||'')===canonicalDepartmentName(selectedDepartment));
   let sumP=0,sumA=0,sumHD=0,sumDays=0;
   const summaryRows=summaryEmployees.map(employee=>{
-   const entries=db.attendance.filter(a=>String(a.date||'').startsWith(summaryMonth)&&attendanceMatchesEmployee(a,employee));
+   const entries=visibleAttendance.filter(a=>String(a.date||'').startsWith(summaryMonth)&&attendanceMatchesEmployee(a,employee));
    const pCount=entries.filter(a=>a.status==='Present').length,aCount=entries.filter(a=>a.status==='Absent').length,hdCount=entries.filter(a=>a.status==='Half Day').length,total=pCount+hdCount/2;
    sumP+=pCount;sumA+=aCount;sumHD+=hdCount;sumDays+=total;
    return '<tr><td>'+esc(employee.name)+'</td><td>'+aCount+'</td><td>'+pCount+'</td><td>'+hdCount+'</td><td><b>'+total.toFixed(1)+'</b></td></tr>';
@@ -293,17 +308,17 @@ function render() {
   $('dashboardMonthlySummary').innerHTML=table(['कर्मचारी','A','P','HD','Total Days'],summaryRows.concat(summaryTotal));
   const filter = $('filterDate')?.value;
   const monthFilter = $('dashboardMonth')?.value || '';
-  const records = [...db.attendance].filter(a => (!filter || a.date === filter) && (!monthFilter || String(a.date).startsWith(monthFilter)) && (!selectedDepartment || canonicalDepartmentName(a.department || '') === canonicalDepartmentName(selectedDepartment))).sort((a,b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name,'mr'));
+  const records = [...visibleAttendance].filter(a => (!filter || a.date === filter) && (!monthFilter || String(a.date).startsWith(monthFilter)) && (!selectedDepartment || canonicalDepartmentName(a.department || '') === canonicalDepartmentName(selectedDepartment))).sort((a,b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name,'mr'));
   $('attendanceList').innerHTML = table(['दिनांक','नाव','विभाग','स्थिती','कृती'], records.map(a =>
     '<tr><td>' + esc(a.date) + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.department || 'विभाग नेमलेला नाही') + '</td><td>' + esc(statusMr(a.status)) + '</td><td><button class="secondary" data-edit="' + esc(a.id) + '">बदला</button> <button class="danger" data-attdel="' + esc(a.id) + '">काढा</button></td></tr>'
   ));
   document.querySelectorAll('[data-attdel]').forEach(b => b.onclick = async () => {
     if (!confirm('ही हजेरी नोंद कायमची काढायची?')) return;
-    db.attendance = db.attendance.filter(a => a.id !== b.dataset.attdel);
+    visibleAttendance = visibleAttendance.filter(a => a.id !== b.dataset.attdel);
     await persist();
   });
   document.querySelectorAll('[data-edit]').forEach(b => b.onclick = async () => {
-    const a = db.attendance.find(x => x.id === b.dataset.edit);
+    const a = visibleAttendance.find(x => x.id === b.dataset.edit);
     if (!a) return;
     const name = prompt('कर्मचारी नाव', a.name);
     if (name === null) return;
@@ -317,27 +332,27 @@ function render() {
     const statusMap = {P:'Present',A:'Absent',HD:'Half Day',L:'Leave'};
     if (!statusMap[choice.trim().toUpperCase()]) return alert('स्थिती P, A, HD किंवा L अशी द्या.');
     const editedEmployee=findEmployeeByName(name,a.department||'');
-    const duplicate = db.attendance.some(x => x.id !== a.id && x.date === date && (editedEmployee?attendanceMatchesEmployee(x,editedEmployee):(normalizePersonName(x.name)===normalizePersonName(name)&&canonicalDepartmentName(x.department||'')===canonicalDepartmentName(a.department||''))));
+    const duplicate = visibleAttendance.some(x => x.id !== a.id && x.date === date && (editedEmployee?attendanceMatchesEmployee(x,editedEmployee):(normalizePersonName(x.name)===normalizePersonName(name)&&canonicalDepartmentName(x.department||'')===canonicalDepartmentName(a.department||''))));
     if (duplicate) return alert('या नावाची या दिनांकाची नोंद आधीच आहे.');
     a.name = editedEmployee?.name || canonicalEmployeeName(name.trim()); a.department=editedEmployee?.department||a.department; a.date = date; a.status = statusMap[choice.trim().toUpperCase()];
     await persist();
   });
-  $('employeeList').innerHTML = employeeDepartmentFilter ? table(['नाव','पद','सुपरवायझरची टीम','पगार (₹/महिना)','विभाग','मोबाईल','आधार (शेवटचे ४ अंक)','कागदपत्रे','कृती'], db.employees.slice().sort((a,b)=>(a.sortOrder??999999)-(b.sortOrder??999999)).filter(e => canonicalDepartmentName(e.department || '') === canonicalDepartmentName(employeeDepartmentFilter)).map(e =>
+  $('employeeList').innerHTML = employeeDepartmentFilter ? table(['नाव','पद','सुपरवायझरची टीम','पगार (₹/महिना)','विभाग','मोबाईल','आधार (शेवटचे ४ अंक)','कागदपत्रे','कृती'], visibleEmployees.slice().sort((a,b)=>(a.sortOrder??999999)-(b.sortOrder??999999)).filter(e => canonicalDepartmentName(e.department || '') === canonicalDepartmentName(employeeDepartmentFilter)).map(e =>
     '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.designation||'') + '</td><td><select class="dept-select" data-empsup="' + esc(e.id) + '" ' + (e.isSupervisor?'disabled':'') + '>' + supervisorOptions(e) + '</select></td><td>₹' + Number(e.salary || 0).toLocaleString('en-IN') + '</td><td><select class="dept-select" data-empdept="' + esc(e.id) + '" ' + (e.isSupervisor?'disabled':'') + '>' + departmentOptions(e.department || 'विभाग नेमलेला नाही') + '</select></td><td>' + esc(e.phone || '') + '</td><td>' + esc(e.aadhaar ? '•••• •••• ' + e.aadhaar.slice(-4) : '') + '</td><td>' + (e.documents||[]).map(d=>'<a download="'+esc(d.name)+'" href="'+esc(d.dataUrl)+'">'+esc(d.name)+'</a>').join('<br>') + '</td><td><button class="secondary" data-empedit="' + esc(e.id) + '">बदला</button> <button class="danger" data-del="' + esc(e.id) + '">काढा</button></td></tr>'
   )) : '<div class="empty">कामगारांची यादी पाहण्यासाठी आधी विभाग निवडा.</div>';
-  const documentRows=db.employees.flatMap(employee=>(employee.documents||[]).map(doc=>'<tr><td>'+esc(employee.name)+'</td><td>'+esc(employee.department||'विभाग नेमलेला नाही')+'</td><td>'+esc(doc.name)+'</td><td><a download="'+esc(doc.name)+'" href="'+esc(doc.dataUrl)+'">उघडा / डाउनलोड</a></td><td><button type="button" class="danger" data-docdel="'+esc(employee.id)+'" data-document-id="'+esc(doc.id)+'">काढा</button></td></tr>'));
+  const documentRows=visibleEmployees.flatMap(employee=>(employee.documents||[]).map(doc=>'<tr><td>'+esc(employee.name)+'</td><td>'+esc(employee.department||'विभाग नेमलेला नाही')+'</td><td>'+esc(doc.name)+'</td><td><a download="'+esc(doc.name)+'" href="'+esc(doc.dataUrl)+'">उघडा / डाउनलोड</a></td><td><button type="button" class="danger" data-docdel="'+esc(employee.id)+'" data-document-id="'+esc(doc.id)+'">काढा</button></td></tr>'));
   const docsRoot=$('employeeDocumentsList');
   if(docsRoot)docsRoot.innerHTML=table(['कर्मचारी','विभाग','कागदपत्र','फाईल','कृती'],documentRows);
   document.querySelectorAll('[data-docdel]').forEach(button=>button.onclick=async()=>{
-    const employee=db.employees.find(x=>x.id===button.dataset.docdel);
+    const employee=visibleEmployees.find(x=>x.id===button.dataset.docdel);
     if(!employee)return;
     if(!confirm('हे कर्मचारी कागदपत्र कायमचे काढायचे?'))return;
     employee.documents=(employee.documents||[]).filter(doc=>doc.id!==button.dataset.documentId);
     await persist();
   });
-  $('supervisorList').innerHTML = table(['सुपरवायझर','विभाग','टीममधील कर्मचारी'], (db.supervisors||DEFAULT_SUPERVISORS).slice().sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0)).map(s=>'<tr><td>'+esc(s.name)+'</td><td>'+esc(s.department)+'</td><td>'+db.employees.filter(e=>e.supervisorId===s.id&&!e.isSupervisor).length+'</td></tr>'));
+  $('supervisorList').innerHTML = table(['सुपरवायझर','विभाग','टीममधील कर्मचारी'], (db.supervisors||DEFAULT_SUPERVISORS).slice().sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0)).map(s=>'<tr><td>'+esc(s.name)+'</td><td>'+esc(s.department)+'</td><td>'+visibleEmployees.filter(e=>e.supervisorId===s.id&&!e.isSupervisor).length+'</td></tr>'));
   document.querySelectorAll('[data-empsup]').forEach(el=>el.onchange=async()=>{
-    const employee=db.employees.find(e=>e.id===el.dataset.empsup);
+    const employee=visibleEmployees.find(e=>e.id===el.dataset.empsup);
     if(!employee||employee.isSupervisor)return;
     const supervisor=(db.supervisors||[]).find(x=>x.id===el.value);
     if(el.value&&(!supervisor||supervisor.department!==employee.department))return alert('कर्मचारी आणि सुपरवायझर एकाच विभागात असणे आवश्यक आहे.');
@@ -345,10 +360,10 @@ function render() {
     await persist();
   });
   document.querySelectorAll('[data-empdept]').forEach(el => el.onchange = async () => {
-    const employee = db.employees.find(e => e.id === el.dataset.empdept);
+    const employee = visibleEmployees.find(e => e.id === el.dataset.empdept);
     if (!employee) return;
     const nextDepartment=canonicalDepartmentName(el.value);
-    const duplicate=db.employees.some(e=>e.id!==employee.id&&window.HRMSCore.employeeNameKey(e.name)===window.HRMSCore.employeeNameKey(employee.name)&&canonicalDepartmentName(e.department||'')===nextDepartment);
+    const duplicate=visibleEmployees.some(e=>e.id!==employee.id&&window.HRMSCore.employeeNameKey(e.name)===window.HRMSCore.employeeNameKey(employee.name)&&canonicalDepartmentName(e.department||'')===nextDepartment);
     if(duplicate){alert('या विभागात या नावाचा कर्मचारी आधीच आहे.');el.value=employee.department;return;}
     employee.department = nextDepartment;
     if(employee.salaryByDepartment&&employee.salaryByDepartment[window.HRMSCore.canonicalDepartmentKey(el.value)]!==undefined) employee.salary=Number(employee.salaryByDepartment[window.HRMSCore.canonicalDepartmentKey(el.value)]||0);
@@ -358,7 +373,7 @@ function render() {
     await persist();
   });
   document.querySelectorAll('[data-empedit]').forEach(b => b.onclick = () => {
-    const employee = db.employees.find(x => x.id === b.dataset.empedit);
+    const employee = visibleEmployees.find(x => x.id === b.dataset.empedit);
     if (!employee) return;
     $('editEmployeeId').value = employee.id;
     $('editEmployeeName').value = employee.name || '';
@@ -376,7 +391,7 @@ function render() {
   $('employeeEditForm').onsubmit = async e => {
   e.preventDefault();
   const employeeId = $('editEmployeeId').value;
-  const employee = db.employees.find(x => x.id === employeeId);
+  const employee = visibleEmployees.find(x => x.id === employeeId);
   if (!employee) return alert('कर्मचारी नोंद सापडली नाही.');
   const cleanName = employee.isSupervisor ? employee.name : $('editEmployeeName').value.trim();
   const phone = $('editEmployeePhone').value.replace(/\D/g,'');
@@ -389,7 +404,7 @@ function render() {
   if (!cleanName) return alert('नाव रिकामे ठेवता येणार नाही.');
   if (cleanAadhaar && !/^\d{12}$/.test(cleanAadhaar)) return alert('आधार क्रमांक १२ अंकांचा असावा.');
   if (cleanUan && !/^\d{12}$/.test(cleanUan)) return alert('UAN क्रमांक १२ अंकांचा असावा.');
-  if (db.employees.some(x => x.id !== employee.id && window.HRMSCore.employeeNameKey(x.name) === window.HRMSCore.employeeNameKey(cleanName) && canonicalDepartmentName(x.department||'') === canonicalDepartmentName(employee.department||''))) {
+  if (visibleEmployees.some(x => x.id !== employee.id && window.HRMSCore.employeeNameKey(x.name) === window.HRMSCore.employeeNameKey(cleanName) && canonicalDepartmentName(x.department||'') === canonicalDepartmentName(employee.department||''))) {
     return alert('या नावाचा कर्मचारी आधीच आहे.');
   }
   const oldName = employee.name;
@@ -413,7 +428,7 @@ function render() {
     }
   }catch(error){return alert('कागदपत्र वाचता आले नाही: '+(error.message||'अज्ञात त्रुटी'));}
   if(newDocuments.length)employee.documents=[...(employee.documents||[]),...newDocuments];
-  db.attendance.forEach(a => {
+  visibleAttendance.forEach(a => {
     if (window.HRMSCore.employeeNameKey(a.name)===oldNameKey && window.HRMSCore.canonicalDepartmentKey(a.department||'')===oldDepartmentKey) a.name = cleanName;
   });
   try {
@@ -424,13 +439,13 @@ function render() {
   }
 };
 document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-    const target=db.employees.find(e=>e.id===b.dataset.del);
+    const target=visibleEmployees.find(e=>e.id===b.dataset.del);
     if(target?.isSupervisor) return alert('Supervisor ची कायमस्वरूपी नोंद काढता येणार नाही.');
     if (!confirm('हा कर्मचारी यादीतून काढायचा? जुन्या हजेरी नोंदी कायम राहतील.')) return;
-    db.employees = db.employees.filter(e => e.id !== b.dataset.del);
+    visibleEmployees = visibleEmployees.filter(e => e.id !== b.dataset.del);
     await persist();
   });
-  $('employeeNames').innerHTML = db.employees.map(e => '<option value="' + esc(e.name) + '"></option>').join('');
+  $('employeeNames').innerHTML = visibleEmployees.map(e => '<option value="' + esc(e.name) + '"></option>').join('');
 }
 $('attendanceForm').onsubmit = async e => {
   e.preventDefault();
@@ -444,14 +459,14 @@ $('attendanceForm').onsubmit = async e => {
   }
   const employee = ensureEmployee(name, department);
   if (!employee) { $('attFormResult').textContent='या नावाचे एकापेक्षा जास्त कर्मचारी आढळले. योग्य विभाग निवडा.'; return; }
-  const existing = db.attendance.filter(a => a.date === date && attendanceMatchesEmployee(a,employee));
+  const existing = visibleAttendance.filter(a => a.date === date && attendanceMatchesEmployee(a,employee));
   if (existing.length) {
     const primary=existing[0];
     primary.name=employee.name; primary.status=$('attStatus').value; primary.department=employee.department||department; primary.supervisorId=employee.supervisorId||null; primary.source='manual';
-    if(existing.length>1){const duplicateIds=new Set(existing.slice(1).map(x=>x.id));db.attendance=db.attendance.filter(x=>!duplicateIds.has(x.id));}
+    if(existing.length>1){const duplicateIds=new Set(existing.slice(1).map(x=>x.id));visibleAttendance=visibleAttendance.filter(x=>!duplicateIds.has(x.id));}
     $('attFormResult').textContent='आधीची हजेरी अद्ययावत केली.';
   } else {
-    db.attendance.push({id:crypto.randomUUID(),name:employee.name,date,status:$('attStatus').value,department:employee.department||department,supervisorId:employee.supervisorId||null,source:'manual'});
+    visibleAttendance.push({id:crypto.randomUUID(),name:employee.name,date,status:$('attStatus').value,department:employee.department||department,supervisorId:employee.supervisorId||null,source:'manual'});
     $('attFormResult').textContent='हजेरी जतन केली.';
   }
   e.target.reset(); $('attDate').value = today;
@@ -704,7 +719,7 @@ function hrmsInit(){
   gate.innerHTML='<div class="panel" style="width:min(440px,95vw)"><h2>VR Enterprises · सुरक्षित लॉगिन</h2><p>सॉफ्टवेअर वापरण्यासाठी तुमचा Login ID आणि Password भरा.</p><form id="hrmsLoginForm" class="formrow"><label>Login ID<input name="username" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">लॉगिन</button></form><div id="hrmsLoginError" class="muted"></div></div>';
   document.body.appendChild(gate);
   const digest=async(salt,pwd)=>{const v=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pwd));return [...new Uint8Array(v)].map(n=>n.toString(16).padStart(2,'0')).join('');};
-  $('hrmsLoginForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const u=db.hrms.users.find(x=>x.username.toLowerCase()===v.username.toLowerCase()&&x.active!==false);if(!u||!u.passwordHash||!u.passwordSalt||await digest(u.passwordSalt,v.password)!==u.passwordHash)return $('hrmsLoginError').textContent='Login ID किंवा Password चुकीचा आहे.';activeHrmsUser={id:u.id,name:u.name,role:u.role,employeeId:u.employeeId||null};gate.remove();applyHrmsPermissions();const allowed=HRMS_ROLE_ACCESS[u.role]||HRMS_ROLE_ACCESS.Employee;hrmsRender(allowed.tabs[0]||'self');show(allowed.views[0]||'hrms');};
+  $('hrmsLoginForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const u=db.hrms.users.find(x=>x.username.toLowerCase()===v.username.toLowerCase()&&x.active!==false);if(!u||!u.passwordHash||!u.passwordSalt||await digest(u.passwordSalt,v.password)!==u.passwordHash)return $('hrmsLoginError').textContent='Login ID किंवा Password चुकीचा आहे.';activeHrmsUser={id:u.id,name:u.name,role:u.role,employeeId:u.employeeId||null,supervisorId:u.supervisorId||null};gate.remove();applyHrmsPermissions();const allowed=HRMS_ROLE_ACCESS[u.role]||HRMS_ROLE_ACCESS.Employee;hrmsRender(allowed.tabs[0]||'self');show(allowed.views[0]||'hrms');};
  }
  if(!db.hrms.users?.length)activeHrmsUser={id:'local-admin',name:'Administrator',role:'Admin'};
  applyHrmsPermissions();
@@ -864,7 +879,7 @@ function hrmsRender(tab){
  root.querySelectorAll('[data-holiday]').forEach(btn=>btn.onclick=async()=>{h.holidays.splice(+btn.dataset.holiday,1);await persist();hrmsRender(tab);});
  }else if(tab==='settings'){
  const x=h.company, users=h.users||(h.users=[]);
- root.innerHTML='<div class="panel zoom-settings"><div class="panelhead"><h2>स्क्रीन झूम</h2></div><p class="muted">Ctrl + माऊस स्क्रोल किंवा खालील बटणे वापरून स्क्रीन मोठी / लहान करा.</p><div class="actions zoom-controls"><button type="button" id="zoomOutBtn" class="secondary">− Zoom Out</button><strong id="zoomValue" class="zoom-value">'+Math.round(appZoomFactor*100)+'%</strong><button type="button" id="zoomResetBtn" class="secondary">100% Reset</button><button type="button" id="zoomInBtn" class="primary">+ Zoom In</button></div></div><div class="panel"><h2>कंपनी प्रोफाइल व नियम</h2><form id="hrForm" class="formrow"><label>कंपनीचे नाव<input name="name" value="'+esc(x.name||'')+'" required></label><label>कंपनीचा लोगो (फोटो)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="company-logo-preview">'+(x.logoDataUrl?'<img id="companyLogoPreview" src="'+esc(x.logoDataUrl)+'" alt="Company logo" style="width:64px;height:64px;object-fit:contain;border-radius:10px">':'<img id="companyLogoPreview" alt="Company logo" style="display:none;width:64px;height:64px;object-fit:contain;border-radius:10px">')+'</div><label>पत्ता<input name="address" value="'+esc(x.address||'')+'"></label><label>ई-मेल<input name="email" type="email" value="'+esc(x.email||'')+'"></label><label>फोन<input name="phone" value="'+esc(x.phone||'')+'"></label><label>GSTIN / नोंदणी क्रमांक<input name="gstin" value="'+esc(x.gstin||'')+'"></label><label>आर्थिक वर्ष<input name="financialYear" value="'+esc(x.financialYear||'')+'"></label><label>PF दर (%)<input name="pfRate" type="number" min="0" max="100" step=".01" value="'+Number(x.pfRate??12)+'"></label><label>ESI दर (%)<input name="esiRate" type="number" min="0" max="100" step=".01" value="'+Number(x.esiRate??0)+'"></label><label>PT ₹<input name="pt" type="number" min="0" value="'+Number(x.pt||0)+'"></label><label>मासिक कामाचे तास<input name="monthlyHours" type="number" min="1" value="'+Number(x.monthlyHours||208)+'"></label><label>ओव्हरटाइम गुणक<input name="overtimeMultiplier" type="number" min="1" step=".1" value="'+Number(x.overtimeMultiplier||1.5)+'"></label><button class="primary">कंपनी सेटिंग जतन</button></form></div><div class="panel"><h3>विभाग व्यवस्थापन</h3><form id="deptForm" class="formrow"><label>नवीन विभागाचे नाव<input name="department" required></label><button class="primary">विभाग जोडा</button></form>'+tbl(['विभाग'],DEPARTMENTS.map(d=>'<tr><td>'+esc(d)+'</td></tr>'))+'</div><div class="panel"><h3>सॉफ्टवेअर वापरकर्ते व भूमिका</h3><p class="muted">भूमिकेनुसार HRMS मॉड्यूल व मुख्य स्क्रीनचा प्रवेश नियंत्रित केला जातो. वापरकर्त्याला आवश्यक तेवढाच प्रवेश द्या.</p><form id="userForm" class="formrow"><label>वापरकर्त्याचे नाव<input name="name" required></label><label>Login ID<input name="username" required></label><label>भूमिका<select name="role"><option>Admin</option><option>HR</option><option>Manager</option><option>Employee</option></select></label><label>Password<input name="password" type="password" minlength="8" required></label><label>जोडलेला कर्मचारी (Employee भूमिकेसाठी)<select name="employeeId"><option value="">कर्मचारी निवडा</option>'+opts+'</select></label><button class="primary">वापरकर्ता जोडा</button></form>'+tbl(['नाव','Login ID','भूमिका','स्थिती','कृती'],users.map((u,i)=>'<tr><td>'+esc(u.name)+'</td><td>'+esc(u.username)+'</td><td>'+esc(u.role)+'</td><td>'+esc(u.active===false?'Inactive':'Active')+'</td><td><button type="button" class="secondary" data-user-toggle="'+i+'">'+(u.active===false?'सक्रिय करा':'बंद करा')+'</button></td></tr>'))+'</div>';
+ root.innerHTML='<div class="panel zoom-settings"><div class="panelhead"><h2>स्क्रीन झूम</h2></div><p class="muted">Ctrl + माऊस स्क्रोल किंवा खालील बटणे वापरून स्क्रीन मोठी / लहान करा.</p><div class="actions zoom-controls"><button type="button" id="zoomOutBtn" class="secondary">− Zoom Out</button><strong id="zoomValue" class="zoom-value">'+Math.round(appZoomFactor*100)+'%</strong><button type="button" id="zoomResetBtn" class="secondary">100% Reset</button><button type="button" id="zoomInBtn" class="primary">+ Zoom In</button></div></div><div class="panel"><h2>कंपनी प्रोफाइल व नियम</h2><form id="hrForm" class="formrow"><label>कंपनीचे नाव<input name="name" value="'+esc(x.name||'')+'" required></label><label>कंपनीचा लोगो (फोटो)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="company-logo-preview">'+(x.logoDataUrl?'<img id="companyLogoPreview" src="'+esc(x.logoDataUrl)+'" alt="Company logo" style="width:64px;height:64px;object-fit:contain;border-radius:10px">':'<img id="companyLogoPreview" alt="Company logo" style="display:none;width:64px;height:64px;object-fit:contain;border-radius:10px">')+'</div><label>पत्ता<input name="address" value="'+esc(x.address||'')+'"></label><label>ई-मेल<input name="email" type="email" value="'+esc(x.email||'')+'"></label><label>फोन<input name="phone" value="'+esc(x.phone||'')+'"></label><label>GSTIN / नोंदणी क्रमांक<input name="gstin" value="'+esc(x.gstin||'')+'"></label><label>आर्थिक वर्ष<input name="financialYear" value="'+esc(x.financialYear||'')+'"></label><label>PF दर (%)<input name="pfRate" type="number" min="0" max="100" step=".01" value="'+Number(x.pfRate??12)+'"></label><label>ESI दर (%)<input name="esiRate" type="number" min="0" max="100" step=".01" value="'+Number(x.esiRate??0)+'"></label><label>PT ₹<input name="pt" type="number" min="0" value="'+Number(x.pt||0)+'"></label><label>मासिक कामाचे तास<input name="monthlyHours" type="number" min="1" value="'+Number(x.monthlyHours||208)+'"></label><label>ओव्हरटाइम गुणक<input name="overtimeMultiplier" type="number" min="1" step=".1" value="'+Number(x.overtimeMultiplier||1.5)+'"></label><button class="primary">कंपनी सेटिंग जतन</button></form></div><div class="panel"><h3>विभाग व्यवस्थापन</h3><form id="deptForm" class="formrow"><label>नवीन विभागाचे नाव<input name="department" required></label><button class="primary">विभाग जोडा</button></form>'+tbl(['विभाग'],DEPARTMENTS.map(d=>'<tr><td>'+esc(d)+'</td></tr>'))+'</div><div class="panel"><h3>सॉफ्टवेअर वापरकर्ते व भूमिका</h3><p class="muted">भूमिकेनुसार HRMS मॉड्यूल व मुख्य स्क्रीनचा प्रवेश नियंत्रित केला जातो. वापरकर्त्याला आवश्यक तेवढाच प्रवेश द्या.</p><form id="userForm" class="formrow"><label>वापरकर्त्याचे नाव<input name="name" required></label><label>Login ID<input name="username" required></label><label>भूमिका<select name="role"><option>Admin</option><option>HR</option><option>Manager</option><option>Supervisor</option><option>Employee</option></select></label><label>Supervisor टीम<select name="supervisorId"><option value="">टीम निवडा</option>'+((db.supervisors||[]).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+' · '+esc(s.department)+'</option>').join(''))+'</select></label><label>Password<input name="password" type="password" minlength="8" required></label><label>जोडलेला कर्मचारी (Employee भूमिकेसाठी)<select name="employeeId"><option value="">कर्मचारी निवडा</option>'+opts+'</select></label><button class="primary">वापरकर्ता जोडा</button></form>'+tbl(['नाव','Login ID','भूमिका','स्थिती','कृती'],users.map((u,i)=>'<tr><td>'+esc(u.name)+'</td><td>'+esc(u.username)+'</td><td>'+esc(u.role)+'</td><td>'+esc(u.active===false?'Inactive':'Active')+'</td><td><button type="button" class="secondary" data-user-toggle="'+i+'">'+(u.active===false?'सक्रिय करा':'बंद करा')+'</button></td></tr>'))+'</div>';
  $('zoomOutBtn').onclick=()=>void applyAppZoom(appZoomFactor-.05);
  $('zoomInBtn').onclick=()=>void applyAppZoom(appZoomFactor+.05);
  $('zoomResetBtn').onclick=()=>void applyAppZoom(1);
@@ -872,7 +887,7 @@ function hrmsRender(tab){
  if(logoInput)logoInput.onchange=()=>{const file=logoInput.files?.[0],preview=$('companyLogoPreview');if(!file||!preview)return;if(!file.type.startsWith('image/'))return alert('कृपया image फाईल निवडा.');if(file.size>2*1024*1024)return alert('लोगो फाईल 2 MB पेक्षा लहान असावी.');const reader=new FileReader();reader.onload=()=>{preview.src=String(reader.result||'');preview.style.display='';};reader.readAsDataURL(file);};
  $('hrForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const logoFile=logoInput?.files?.[0];if(logoFile){if(!logoFile.type.startsWith('image/')||logoFile.size>2*1024*1024)return alert('लोगो फाईल image स्वरूपात आणि 2 MB पेक्षा लहान असावी.');v.logoDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('Logo वाचता आला नाही.'));reader.readAsDataURL(logoFile);});}else v.logoDataUrl=x.logoDataUrl||'';delete v.logo;['pfRate','esiRate','pt','monthlyHours','overtimeMultiplier'].forEach(k=>v[k]=Number(v[k]));v.departments=x.departments||[];h.company=v;await persist();applyCompanyBranding();hrmsRender(tab);};
  $('deptForm').onsubmit=async e=>{e.preventDefault();const d=new FormData(e.target).get('department').trim();if(!d)return;const canonical=canonicalDepartmentName(d);if(DEPARTMENTS.some(v=>canonicalDepartmentName(v)===canonical))return alert('हा विभाग आधीच आहे.');h.company.departments=[...new Set([...(h.company.departments||[]).map(canonicalDepartmentName),canonical])];DEPARTMENTS=[...new Set([...DEPARTMENTS,canonical])];fillDepartmentSelects();await persist();hrmsRender(tab);};
- $('userForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.role==='Employee'&&!v.employeeId)return alert('Employee भूमिकेसाठी कर्मचारी नोंद जोडणे आवश्यक आहे.');if(users.some(u=>u.username.toLowerCase()===v.username.toLowerCase()))return alert('हा Login ID आधीच वापरात आहे.');const password=v.password;delete v.password;const salt=crypto.randomUUID();const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+password));const passwordHash=[...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');users.push({...v,passwordSalt:salt,passwordHash,id:crypto.randomUUID(),active:true,createdAt:new Date().toISOString()});await persist();hrmsRender(tab);};
+ $('userForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.role==='Employee'&&!v.employeeId)return alert('Employee भूमिकेसाठी कर्मचारी नोंद जोडणे आवश्यक आहे.');if(v.role==='Supervisor'&&!v.supervisorId)return alert('Supervisor भूमिकेसाठी टीम निवडणे आवश्यक आहे.');if(users.some(u=>u.username.toLowerCase()===v.username.toLowerCase()))return alert('हा Login ID आधीच वापरात आहे.');const password=v.password;delete v.password;const salt=crypto.randomUUID();const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+password));const passwordHash=[...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');users.push({...v,passwordSalt:salt,passwordHash,id:crypto.randomUUID(),active:true,createdAt:new Date().toISOString()});await persist();hrmsRender(tab);};
  root.querySelectorAll('[data-user-toggle]').forEach(btn=>btn.onclick=async()=>{const user=users[+btn.dataset.userToggle];if(!user)return;if(activeHrmsUser?.id===user.id)return alert('सध्या लॉगिन असलेला वापरकर्ता बंद करता येणार नाही.');if(user.role==='Admin'&&user.active!==false&&users.filter(x=>x.role==='Admin'&&x.active!==false).length<=1)return alert('शेवटचा सक्रिय Admin बंद करता येणार नाही.');user.active=user.active===false;await persist();hrmsRender(tab);});
 
  }
