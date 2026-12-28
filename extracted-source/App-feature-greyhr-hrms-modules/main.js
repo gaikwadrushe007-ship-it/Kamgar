@@ -543,6 +543,54 @@ app.whenReady().then(() => {
             await importButton.onclick();
             if(!document.getElementById('importResult').textContent.includes('1 नवीन'))failures.push('WhatsApp attendance import failed');
           }else failures.push('WhatsApp import controls missing');
+          // Exercise a real Supervisor account, cross-department team assignment and dashboard isolation.
+          const employeeListDepartment=document.getElementById('employeeListDepartment');
+          const assignEmployee=async(name,department,supervisorId)=>{
+            employeeListDepartment.value=department;employeeListDepartment.dispatchEvent(new Event('change'));
+            const row=[...document.querySelectorAll('#employeeList tbody tr')].find(tr=>tr.cells[0]?.textContent.trim()===name);
+            const selector=row?.querySelector('[data-empsup]');
+            if(!selector){failures.push('Supervisor assignment control missing for '+name);return;}
+            selector.value=supervisorId;await selector.onchange();
+          };
+          await assignEmployee(smokeName,'Office','sup-jagdish-pagare');
+          document.getElementById('empName').value='Other Team Employee';
+          document.getElementById('empSalary').value='17000';
+          document.getElementById('empDepartment').value='C';
+          await employeeForm.onsubmit({preventDefault(){},target:employeeForm});
+          await assignEmployee('Other Team Employee','C','sup-dipak-godse');
+          const addAttendance=async(name,department,date)=>{
+            document.getElementById('attName').value=name;
+            document.getElementById('attDate').value=date;
+            document.getElementById('attDepartment').value=department;
+            document.getElementById('attStatus').value='Present';
+            await attendanceForm.onsubmit({preventDefault(){},target:attendanceForm});
+          };
+          await addAttendance(smokeName,'Office','2026-12-30');
+          await addAttendance('Other Team Employee','C','2026-12-31');
+          window.hrmsRender('settings');
+          const supervisorForm=document.getElementById('userForm');
+          if(!supervisorForm||typeof supervisorForm.onsubmit!=='function')failures.push('Supervisor account form missing');
+          else{
+            supervisorForm.elements.namedItem('name').value='Supervisor Smoke';
+            supervisorForm.elements.namedItem('username').value='supervisor-smoke';
+            supervisorForm.elements.namedItem('role').value='Supervisor';
+            supervisorForm.elements.namedItem('supervisorId').value='sup-jagdish-pagare';
+            supervisorForm.elements.namedItem('password').value='smoke-only-password-123';
+            await supervisorForm.onsubmit({preventDefault(){},target:supervisorForm});
+          }
+          const loginForm=document.getElementById('hrmsLoginForm');
+          if(!loginForm||typeof loginForm.onsubmit!=='function')failures.push('Supervisor login form missing');
+          else{
+            loginForm.elements.namedItem('username').value='supervisor-smoke';
+            loginForm.elements.namedItem('password').value='smoke-only-password-123';
+            await loginForm.onsubmit({preventDefault(){},target:loginForm});
+            if(document.getElementById('hrmsLoginGate'))failures.push('Supervisor login did not authenticate');
+            if(document.getElementById('totalEmployees').textContent.trim()!=='1')failures.push('Supervisor dashboard exposed another team employee');
+            if(document.querySelector('.sidebar .nav[data-view="employees"]').style.display!=='none')failures.push('Supervisor can access the employee management screen');
+            const search=document.getElementById('dashboardSearch');
+            search.value='Other Team Employee';search.dispatchEvent(new Event('input'));
+            if(document.getElementById('dashboardSearchResults').textContent.includes('Other Team Employee'))failures.push('Supervisor search exposed another team employee');
+          }
           return {failures};
         })()`);
         if(result.failures.length){console.error('HRMS smoke test failed:',result.failures.join('; '));finish(1);}else{console.log('HRMS smoke test passed');finish(0);}
