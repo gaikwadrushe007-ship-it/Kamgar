@@ -10,6 +10,5 @@ contextBridge.exposeInMainWorld('attendanceAPI', {
   exportExcel: (data) => ipcRenderer.invoke('db:exportExcel', data),
   importEmployeesExcel: () => ipcRenderer.invoke('employees:importExcel'),
   exportEmployeesExcel: (data) => ipcRenderer.invoke('employees:exportExcel', data),
-  exportHrmsExcel: (data) => ipcRenderer.invoke('hrms:exportExcel', data),
-  readAadhaarOcr: () => ipcRenderer.invoke('aadhaar:ocr')
+  exportHrmsExcel: (data) => ipcRenderer.invoke('hrms:exportExcel', data)
 });
