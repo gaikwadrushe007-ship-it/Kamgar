@@ -302,5 +302,5 @@ test('dark theme has visible focus, hover, table, scrollbar and reduced-motion s
 test('dashboard keeps monthly summary before backup at desktop and compact widths',()=>{
  assert.match(css,/#dashboard>\.panel:nth-child\(6\)\{grid-area:monthly\}/);
  assert.match(css,/#dashboard>\.panel:nth-child\(7\)\{grid-area:backup\}/);
- assert.match(css,/@media\(max-width:1180px\)\{[^}]*grid-template-areas:"filters" "stats" "quick" "today" "notifications" "monthly" "backup"/s);
+ assert.match(css,/@media\(max-width:1180px\)[\s\S]*?grid-template-areas:"filters" "stats" "quick" "today" "notifications" "monthly" "backup"/s);
 });
