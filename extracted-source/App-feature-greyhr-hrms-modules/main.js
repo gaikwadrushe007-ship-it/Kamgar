@@ -535,7 +535,7 @@ app.whenReady().then(() => {
         const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs'),employeeDocumentsList:!!document.getElementById('employeeDocumentsList')})`);
         if(!ready.ready){if(attempts%10===0)console.log('Waiting for renderer readiness:',attempts);if(attempts>=60)finish(1);else setTimeout(checkSmoke,250);return;}
         const result=await mainWindow.webContents.executeJavaScript(`(async()=>{
-          const failures=[];window.alert=()=>{};
+          const failures=[];window.alert=()=>{};try{
           if(!window.HRMSCore)failures.push('HRMS core missing');
           if(!document.getElementById('dashboardSearch'))failures.push('dashboard search missing');
           if(!document.getElementById('hrmsLoginGate')||!document.getElementById('hrmsLoginForm'))failures.push('first-run admin login gate missing');
@@ -669,6 +669,7 @@ app.whenReady().then(() => {
             search.value='Other Team Employee';search.dispatchEvent(new Event('input'));
             if(document.getElementById('dashboardSearchResults').textContent.includes('Other Team Employee'))failures.push('Supervisor search exposed another team employee');
           }
+          }catch(error){failures.push('uncaught smoke exception: '+(error?.stack||error));}
           return {failures};
         })()`);
         if(result.failures.length){console.error('HRMS smoke test failed:',result.failures.join('; '));finish(1);}else{console.log('HRMS smoke test passed');finish(0);}
