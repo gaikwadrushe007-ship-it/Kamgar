@@ -207,8 +207,8 @@ test('Supervisor dashboard scope returns only assigned team employees and attend
   {id:'att-a-legacy',name:'Deepak Shendge',department:'D',status:'Present'}
  ];
  sandbox.activeHrmsUser={role:'Supervisor',supervisorId:'sup-a'};
- assert.deepEqual(api.getVisibleEmployees().map(x=>x.id),['team-a1','team-a2']);
- assert.deepEqual(api.getVisibleAttendance().map(x=>x.id),['att-a','att-a-legacy']);
+ assert.deepEqual(JSON.parse(JSON.stringify(api.getVisibleEmployees().map(x=>x.id))),['team-a1','team-a2']);
+ assert.deepEqual(JSON.parse(JSON.stringify(api.getVisibleAttendance().map(x=>x.id))),['att-a','att-a-legacy']);
  sandbox.activeHrmsUser={role:'Admin'};
  assert.equal(api.getVisibleEmployees().length,4);
  assert.equal(api.getVisibleAttendance().length,3);
