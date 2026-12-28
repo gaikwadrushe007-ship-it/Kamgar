@@ -568,14 +568,8 @@ app.whenReady().then(() => {
           const payrollEntry=document.querySelector('.sidebar .nav[data-view="hrms"][data-hr-tab="payroll"]');
           if(!payrollEntry)failures.push('HRMS payroll entry missing');
           else payrollEntry.click();
-          const loginGate=document.getElementById('hrmsLoginGate'),loginForm=document.getElementById('hrmsLoginForm');
-          if(!loginGate||!loginForm)failures.push('HRMS login gate did not open from payroll navigation');
-          else{
-            loginForm.elements.namedItem('username').value='Admin';
-            loginForm.elements.namedItem('password').value='Admin@123';
-            await loginForm.onsubmit({preventDefault(){},target:loginForm});
-            if(document.getElementById('hrmsLoginGate'))failures.push('first-run admin login failed');
-          }
+          if(document.getElementById('hrmsLoginGate'))failures.push('Admin login gate should be removed');
+          if(!document.getElementById('hrms')||document.getElementById('hrms').classList.contains('hidden'))failures.push('HRMS did not open directly without login');
           if(!document.getElementById('empDocs'))failures.push('employee document upload missing');
           if(!document.getElementById('employeeDocumentsList'))failures.push('employee documents management section missing');
           const navChecks=[['dashboard',''],['employees',''],['attendance',''],['import',''],['hrms','payroll'],['hrms','settings']];
