@@ -643,6 +643,13 @@ app.whenReady().then(() => {
           };
           await addAttendance(smokeName,'Office','2026-12-30');
           await addAttendance('Other Team Employee','C','2026-12-31');
+          document.getElementById('attName').value=smokeName;
+          document.getElementById('attDate').value='2026-12-30';
+          document.getElementById('attDepartment').value='Office';
+          document.getElementById('attStatus').value='Absent';
+          await document.getElementById('attendanceForm').onsubmit({preventDefault(){},target:document.getElementById('attendanceForm')});
+          const manualUpdate=(await window.attendanceAPI.read()).attendance.filter(record=>record.name===smokeName&&record.date==='2026-12-30');
+          if(manualUpdate.length!==1||manualUpdate[0].status!=='Absent')failures.push('Manual attendance update created a duplicate or failed to update status');
           window.hrmsRender('settings');
           const supervisorForm=document.getElementById('userForm');
           if(!supervisorForm||typeof supervisorForm.onsubmit!=='function')failures.push('Supervisor account form missing');
