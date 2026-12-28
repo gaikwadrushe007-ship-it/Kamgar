@@ -518,6 +518,9 @@ app.whenReady().then(() => {
           sheet.addRow(['Ankush Shinde','Farn H',14000]);
           sheet.addRow(['Mavshi','Farn H',10000]);
           sheet.addRow(['Laxmi Mavshi','Cleaning',10000]);
+          sheet.addRow(['Vaibhav Ambhore','C',10000]);
+          sheet.addRow(['Ajay More','F',11000]);
+          sheet.addRow(['Rohan Gevande','G',12000]);
           await workbook.xlsx.writeFile(smokeExcelPath);
           const updatedWorkbook=new ExcelJS.Workbook();const updatedSheet=updatedWorkbook.addWorksheet('Roster');
           updatedSheet.addRow(['Name','Department','Salary']);
@@ -530,6 +533,9 @@ app.whenReady().then(() => {
           updatedSheet.addRow(['Ankush Shinde','Farn H',14000]);
           updatedSheet.addRow(['Mavshi','Farn H',10000]);
           updatedSheet.addRow(['Laxmi Mavshi','Cleaning',10000]);
+          updatedSheet.addRow(['Vaibhav Ambhore','C',10000]);
+          updatedSheet.addRow(['Ajay More','F',11000]);
+          updatedSheet.addRow(['Rohan Gevande','G',12000]);
           await updatedWorkbook.xlsx.writeFile(smokeExcelUpdatePath);smokeWorkbookCreated=true;
         }
         const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs'),employeeDocumentsList:!!document.getElementById('employeeDocumentsList')})`);
@@ -701,6 +707,8 @@ app.whenReady().then(() => {
             if(importedWorkers.length!==1||Number(importedWorkers[0]?.salary)!==18000||importedWorkers[0]?.supervisorId!=='sup-dipak-godse')failures.push('Excel import did not update the existing worker, merge duplicate salary rows or assign the supervisor team');
             const officeCorrections=['Bhagwan Deshmukh','Sunil Kuchekar','Rishikesh Gaikwad','Ankush Shinde','Mavshi','Laxmi Mavshi'];
             if(officeCorrections.some(name=>!importedState.employees.some(employee=>employee.name===name&&employee.department==='Office')))failures.push('Fixed Office team department corrections failed during Excel import');
+            const dipakSecondTeam=['Vaibhav Ambhore','Ajay More','Rohan Gevande'];
+            if(dipakSecondTeam.some(name=>!importedState.employees.some(employee=>employee.name===name&&employee.supervisorId==='sup-dipak-shendge')))failures.push('Dipak Shendge second team mapping failed');
           }
           window.hrmsRender('payroll');
           const payrollForm=document.getElementById('hrForm'),payrollState=await window.attendanceAPI.read();
