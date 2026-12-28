@@ -203,3 +203,9 @@ test('Electron smoke test imports ten WhatsApp attendance lines across departmen
  assert.ok(main.includes("10 नवीन"));
  assert.ok(main.includes("WhatsApp import failed for 10 employees across departments"));
 });
+
+test('monthly Excel export fills all-days workers and highlights Sundays',()=>{
+ assert.ok(main.includes("employee.allDays === true ? 'Present' : byDay.get(day)"));
+ assert.ok(main.includes("new Date(year,month-1,day).getDay() === 0"));
+ assert.ok(main.includes("const firstHeaders = ['विभाग','नाव',...dayHeaders,'एकूण दिवस']"));
+});
