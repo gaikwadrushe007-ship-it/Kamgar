@@ -132,3 +132,12 @@ test('attendance form writes to the database and not a render-local filtered arr
  assert.ok(handler.includes('db.attendance.push'));
  assert.ok(!handler.includes('visibleAttendance'));
 });
+
+test('clean-start migration resets legacy employee and attendance data only once',()=>{
+ assert.ok(main.includes("const CLEAN_START_VERSION = 'kamgar-clean-start-2026-12-28'"));
+ assert.ok(main.includes("CREATE TABLE IF NOT EXISTS app_meta"));
+ assert.ok(main.includes("DELETE FROM app_state"));
+ assert.ok(main.includes("clean-start-version"));
+ assert.ok(!main.includes('legacyJsonPath'));
+ assert.ok(main.includes('Clean-start migration retained legacy employee or attendance data.'));
+});
