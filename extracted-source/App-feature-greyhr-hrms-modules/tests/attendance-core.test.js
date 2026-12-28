@@ -213,3 +213,19 @@ test('Supervisor dashboard scope returns only assigned team employees and attend
  assert.equal(api.getVisibleEmployees().length,4);
  assert.equal(api.getVisibleAttendance().length,3);
 });
+
+test('employee document files and IDs survive duplicate employee migration',()=>{
+ sandbox.db={
+  employees:[
+   {id:'doc-employee-a',name:'Rohidas B Pawar',department:'H Vibhag',documents:[{id:'doc-a',name:'Aadhaar.pdf',type:'application/pdf',dataUrl:'data:one'}]},
+   {id:'doc-employee-b',name:'Rohidas Pawar',department:'H Zone',documents:[{name:'Photo.png',type:'image/png',dataUrl:'data:two'}]}
+  ],
+  attendance:[]
+ };
+ api.migrateAndDeduplicateEmployees();
+ assert.equal(sandbox.db.employees.length,1);
+ assert.equal(sandbox.db.employees[0].documents.length,2);
+ assert.ok(sandbox.db.employees[0].documents.every(doc=>doc.id));
+ assert.ok(sandbox.db.employees[0].documents.some(doc=>doc.name==='Aadhaar.pdf'));
+ assert.ok(sandbox.db.employees[0].documents.some(doc=>doc.name==='Photo.png'));
+});
