@@ -105,3 +105,11 @@ test('employee documents management is visible and upload/remove actions are wir
  assert.ok(renderer.includes("employee.documents=(employee.documents||[]).filter"));
  assert.ok(main.includes("employeeDocumentsList"));
 });
+
+test('Electron smoke test exercises employee registration, manual attendance and WhatsApp import',()=>{
+ assert.ok(main.includes("const smokeName='Smoke Test Employee'"));
+ assert.ok(main.includes("await employeeForm.onsubmit"));
+ assert.ok(main.includes("await attendanceForm.onsubmit"));
+ assert.ok(main.includes("await importButton.onclick()"));
+ assert.ok(main.includes('employeeDocumentsList'));
+});
