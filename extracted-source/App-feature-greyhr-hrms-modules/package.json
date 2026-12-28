@@ -31,9 +31,8 @@
       "renderer.js",
       "main.js",
       "preload.js",
-      "src/assets/**/*",
-      "package.json",
-      "src/hrms-core.js"
+      "src/**/*",
+      "package.json"
     ],
     "win": {
       "target": [
@@ -44,6 +43,9 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "asarUnpack": [
+      "**/*.node"
+    ]
   }
 }
