@@ -656,6 +656,30 @@ app.whenReady().then(() => {
             const officeCorrections=['Bhagwan Deshmukh','Sunil Kuchekar','Rishikesh Gaikwad','Ankush Shinde','Mavshi','Laxmi Mavshi'];
             if(officeCorrections.some(name=>!importedState.employees.some(employee=>employee.name===name&&employee.department==='Office')))failures.push('Fixed Office team department corrections failed during Excel import');
           }
+          window.hrmsRender('payroll');
+          const payrollForm=document.getElementById('hrForm'),payrollState=await window.attendanceAPI.read();
+          const payrollEmployee=payrollState.employees.find(employee=>employee.name===smokeName);
+          if(!payrollForm||!payrollEmployee)failures.push('Payroll form or smoke employee missing');
+          else{
+            payrollForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            payrollForm.elements.namedItem('month').value='2026-12';
+            payrollForm.elements.namedItem('monthDays').value='31';
+            payrollForm.elements.namedItem('paidDays').value='15';
+            payrollForm.elements.namedItem('gross').value='31000';
+            payrollForm.elements.namedItem('basicDa').value='0';
+            payrollForm.elements.namedItem('pfAllowances').value='0';
+            payrollForm.elements.namedItem('pfWage').value='15000';
+            payrollForm.elements.namedItem('pfRate').value='12';
+            payrollForm.elements.namedItem('esiRate').value='0';
+            payrollForm.elements.namedItem('pt').value='200';
+            payrollForm.elements.namedItem('oldAdvance').value='100';
+            payrollForm.elements.namedItem('advance').value='0';
+            payrollForm.elements.namedItem('advanceCut').value='50';
+            payrollForm.elements.namedItem('other').value='0';
+            await payrollForm.onsubmit({preventDefault(){},target:payrollForm});
+            const savedPayroll=(await window.attendanceAPI.read()).hrms.payroll.find(item=>item.employeeId===payrollEmployee.id&&item.month==='2026-12');
+            if(!savedPayroll||savedPayroll.pf!==870.97||savedPayroll.remainingAdvance!==50||savedPayroll.paidDays!==15)failures.push('Payroll save, PF, days cut or advance balance calculation failed');
+          }
           const loginForm=document.getElementById('hrmsLoginForm');
           if(!loginForm||typeof loginForm.onsubmit!=='function')failures.push('Supervisor login form missing');
           else{
