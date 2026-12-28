@@ -14,7 +14,6 @@
   "dependencies": {
     "exceljs": "^4.4.0",
     "better-sqlite3": "^11.8.1",
-    "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -34,7 +33,6 @@
       "preload.js",
       "src/assets/**/*",
       "package.json",
-      "ocr-data/**/*",
       "src/hrms-core.js"
     ],
     "win": {
