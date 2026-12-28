@@ -155,3 +155,60 @@ test('PBKDF2 password hashes are salted and deterministic for the same salt',asy
  assert.equal(first,same);
  assert.notEqual(first,different);
 });
+
+
+// Additional focused regression cases for the first-phase attendance and HRMS audit.
+test('name normalization handles Marathi Unicode and punctuation consistently',()=>{
+ assert.equal(core.normalizePersonName('  रोहिदास-पवार  '),core.normalizePersonName('रोहिदास पवार'));
+});
+test('department aliases normalize Marathi and English spellings',()=>{
+ assert.equal(core.canonicalDepartmentKey('एच विभाग'),'h');
+ assert.equal(core.canonicalDepartmentKey('H Zone'),'h');
+ assert.equal(core.canonicalDepartmentKey('ऑफिस'),'office');
+});
+test('WhatsApp parser recognizes Marathi leave status',()=>{
+ assert.deepEqual(core.parseAttendanceLine('लक्ष्मी मावशी रजा'),{name:'लक्ष्मी मावशी',status:'Leave'});
+});
+test('WhatsApp parser rejects a line with no attendance status',()=>{
+ assert.ok(core.parseAttendanceLine('Rohidas Pawar').error);
+});
+test('WhatsApp parser strips numbered bullets and preserves middle initials',()=>{
+ assert.deepEqual(core.parseAttendanceLine('3. Rohidas B Pawar - Present'),{name:'Rohidas B Pawar',status:'Present'});
+});
+test('date grouping uses selected date when no date heading exists',()=>{
+ const groups=core.groupAttendanceLinesByDate(['Rohidas Pawar P','Deepak Shendge A'],'2026-12-24');
+ assert.equal(groups.length,1);
+ assert.equal(groups[0].date,'2026-12-24');
+ assert.equal(groups[0].lines.length,2);
+});
+test('date grouping does not mix attendance blocks separated by dates',()=>{
+ const groups=core.groupAttendanceLinesByDate(['Rohidas Pawar P','2026-12-24','Deepak Shendge A'],'2026-12-01');
+ assert.deepEqual(groups.map(x=>x.date),['2026-12-24','2026-12-24']);
+ assert.equal(groups[0].lines[0].line,'Rohidas Pawar P');
+ assert.equal(groups[1].lines[0].line,'Deepak Shendge A');
+});
+test('payroll accepts the maximum supported 31-day month',()=>{
+ const out=core.calculatePayroll({employeeId:'e1',month:'2026-12',monthDays:31,paidDays:31,gross:31000,pfWage:15000,pfRate:0,esiRate:0});
+ assert.equal(out.value.gross,31000);
+});
+test('payroll rejects a month length above 31 days',()=>{
+ assert.ok(core.calculatePayroll({employeeId:'e1',month:'2026-12',monthDays:32,paidDays:31,gross:31000}).error);
+});
+test('payroll rejects net pay below zero after deductions',()=>{
+ const out=core.calculatePayroll({employeeId:'e1',month:'2026-12',monthDays:30,paidDays:30,gross:100,pt:200,pfWage:0,pfRate:0,esiRate:0});
+ assert.match(out.error,/कपात पगारापेक्षा जास्त/);
+});
+test('advance carry-forward is isolated by employee and month',()=>{
+ const rows=[{employeeId:'e1',month:'2026-12',remainingAdvance:250},{employeeId:'e2',month:'2026-12',remainingAdvance:900}];
+ assert.equal(core.previousAdvanceBalance(rows,'e1','2027-01'),250);
+ assert.equal(core.previousAdvanceBalance(rows,'e2','2027-01'),900);
+});
+test('leave overlap allows an immediately following non-overlapping request',()=>{
+ const rows=[{employeeId:'e1',from:'2026-12-10',to:'2026-12-12',status:'Approved'}];
+ assert.equal(core.hasLeaveOverlap(rows,{employeeId:'e1',from:'2026-12-13',to:'2026-12-15'}),false);
+});
+test('shift overlap allows adjacent shifts and rejects invalid time formats',()=>{
+ const rows=[{employeeId:'e1',date:'2026-12-24',start:'09:00',end:'17:00'}];
+ assert.equal(core.hasShiftOverlap(rows,{employeeId:'e1',date:'2026-12-24',start:'17:00',end:'20:00'}),false);
+ assert.equal(core.hasShiftOverlap(rows,{employeeId:'e1',date:'2026-12-24',start:'9am',end:'12:00'}),true);
+});
