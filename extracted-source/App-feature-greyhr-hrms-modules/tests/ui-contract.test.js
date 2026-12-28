@@ -215,3 +215,8 @@ test('Raju Jadhav is removed from Namdev Waghmare even if still present in the i
  assert.ok(renderer.includes("employee.supervisorId===namdevSupervisorId).length"));
  assert.ok(renderer.includes("employee.supervisorId===namdevSupervisorId));"));
 });
+
+test('Electron smoke test saves payroll with PF, days-cut and advance calculations',()=>{
+ assert.ok(main.includes("Payroll save, PF, days cut or advance balance calculation failed"));
+ assert.ok(main.includes("payrollForm.onsubmit({preventDefault()"));
+});
