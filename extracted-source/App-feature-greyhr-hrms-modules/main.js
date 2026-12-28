@@ -621,6 +621,12 @@ app.whenReady().then(() => {
             const deleteAttendanceButton=deleteAttendanceRow?.querySelector('[data-attdel]');
             if(!deleteAttendanceButton)failures.push('Attendance delete action missing');
             else{await deleteAttendanceButton.onclick();if((await window.attendanceAPI.read()).attendance.some(record=>record.name==='Stress Worker 1'&&record.date==='2026-12-29'))failures.push('Attendance delete action failed');}
+            document.getElementById('employeeListDepartment').value='C';
+            document.getElementById('employeeListDepartment').dispatchEvent(new Event('change'));
+            const deleteEmployeeRow=[...document.querySelectorAll('#employeeList tbody tr')].find(tr=>tr.cells[0]?.textContent.trim()==='Stress Worker 1');
+            const deleteEmployeeButton=deleteEmployeeRow?.querySelector('[data-del]');
+            if(!deleteEmployeeButton)failures.push('Employee delete action missing');
+            else{await deleteEmployeeButton.onclick();if((await window.attendanceAPI.read()).employees.some(employee=>employee.name==='Stress Worker 1'))failures.push('Employee delete action failed');}
           }else failures.push('WhatsApp import controls missing');
           // Exercise a real Supervisor account, cross-department team assignment and dashboard isolation.
           const employeeListDepartment=document.getElementById('employeeListDepartment');
