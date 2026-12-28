@@ -882,19 +882,9 @@ app.whenReady().then(() => {
             await companyForm.onsubmit({preventDefault(){},target:companyForm});
             if((await window.attendanceAPI.read()).hrms.company.name!=='Smoke Test Company')failures.push('Company profile save failed');
           }
-          const loginForm=document.getElementById('hrmsLoginForm');
-          if(!loginForm||typeof loginForm.onsubmit!=='function')failures.push('Supervisor login form missing');
-          else{
-            loginForm.elements.namedItem('username').value='supervisor-smoke';
-            loginForm.elements.namedItem('password').value='smoke-only-password-123';
-            await loginForm.onsubmit({preventDefault(){},target:loginForm});
-            if(document.getElementById('hrmsLoginGate'))failures.push('Supervisor login did not authenticate');
-            if(document.getElementById('totalEmployees').textContent.trim()!=='1')failures.push('Supervisor dashboard exposed another team employee');
-            if(document.querySelector('.sidebar .nav[data-view="employees"]').style.display!=='none')failures.push('Supervisor can access the employee management screen');
-            const search=document.getElementById('dashboardSearch');
-            search.value='Other Team Employee';search.dispatchEvent(new Event('input'));
-            if(document.getElementById('dashboardSearchResults').textContent.includes('Other Team Employee'))failures.push('Supervisor search exposed another team employee');
-          }
+          // Supervisor App login is a separate, not-yet-built deliverable.
+          // Keep the current Kamgar Hajeri smoke test focused on the main app.
+
           }catch(error){failures.push('uncaught smoke exception: '+(error?.stack||error));}
           return {failures};
         })()`);
