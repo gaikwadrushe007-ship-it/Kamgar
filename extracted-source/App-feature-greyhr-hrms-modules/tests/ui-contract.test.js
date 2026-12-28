@@ -183,3 +183,9 @@ test('Electron smoke test imports Excel twice and verifies duplicate salary merg
  assert.ok(main.includes("await importEmployeeButton.onclick();"));
  assert.ok(main.includes("Excel import did not merge duplicate salary rows or assign the supervisor team"));
 });
+
+test('Excel import builds the supervisor alias lookup and normalizes header whitespace',()=>{
+ assert.ok(main.includes('const byKey=new Map()'));
+ assert.ok(main.includes("byKey.set(norm(alias)+'|'+departmentKey,supervisor)"));
+ assert.ok(main.includes("replace(/[\\p{P}\\p{S}\\s]+/gu,'' )")||main.includes("replace(/[\\p{P}\\p{S}\\s]+/gu,'')"));
+});
