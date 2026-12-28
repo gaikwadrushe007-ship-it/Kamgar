@@ -122,8 +122,8 @@ test('fresh install requires authenticated Admin login instead of local unauthen
  assert.ok(renderer.includes("passwordAlgorithm:'PBKDF2-SHA256'"));
  assert.ok(renderer.includes('window.HRMSCore.hashPassword'));
  assert.ok(renderer.includes('legacyDigest'));
- assert.ok(renderer.includes('function openHrmsLoginGate()'));
- assert.ok(renderer.includes("b.dataset.view === 'hrms' ? openHrmsLoginGate()"));
+ assert.ok(renderer.includes("function openHrmsLoginGate(requestedTab='')"));
+ assert.ok(renderer.includes("b.dataset.view === 'hrms' ? openHrmsLoginGate(b.dataset.hrTab||'')"));
  assert.ok(!renderer.includes("if(!document.getElementById('hrmsLoginGate')&&db.hrms.users?.length)"));
  assert.ok(!renderer.includes("id:'local-admin',name:'Administrator',role:'Admin'"));
 });
