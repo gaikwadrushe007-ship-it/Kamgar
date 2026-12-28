@@ -379,8 +379,7 @@ function render() {
     if(duplicate){alert('या विभागात या नावाचा कर्मचारी आधीच आहे.');el.value=employee.department;return;}
     employee.department = nextDepartment;
     if(employee.salaryByDepartment&&employee.salaryByDepartment[window.HRMSCore.canonicalDepartmentKey(el.value)]!==undefined) employee.salary=Number(employee.salaryByDepartment[window.HRMSCore.canonicalDepartmentKey(el.value)]||0);
-    const assignedSupervisor=(db.supervisors||[]).find(x=>x.id===employee.supervisorId);
-    if(assignedSupervisor&&assignedSupervisor.department!==el.value) employee.supervisorId=null;
+    // Supervisor teams may span departments; changing a worker's department must not silently unassign their supervisor.
     // Historical attendance keeps the department recorded on that date.
     await persist();
   });
