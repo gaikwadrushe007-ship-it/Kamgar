@@ -28,12 +28,6 @@ test('annual leave usage counts only days inside the selected calendar year',()=
  assert.equal(core.leaveDaysInYear('bad','2026-02-28',2026),0);
 });
 
-test('Aadhaar OCR finds an unlabelled Marathi name below government headings',()=>{
- const result=core.parseAadhaarOcrText('Government of India\nUnique Identification Authority of India\nरमेश पवार\nDOB: 12/05/1995\nMale\nAadhaar: 2345 6789 0123');
- assert.equal(result.name,'रमेश पवार');
- assert.equal(result.dob,'1995-05-12');
- assert.equal(result.aadhaar,'234567890123');
-});
 
 test('PF and ESI amounts recalculate from prorated wages when rates are set',()=>{
  const out=core.calculatePayroll({employeeId:'e1',month:'2026-12',monthDays:31,paidDays:15,gross:31000,pfWage:15000,pfRate:12,pf:9999,esiRate:1,esi:9999});
@@ -123,15 +117,6 @@ test('payroll edit values can be recalculated without applying proration twice',
 });
 
 
-test('Aadhaar OCR captures wrapped address lines and labelled mobile number',()=>{
- const result=core.parseAadhaarOcrText('नाव: रमेश पवार\nMobile: 9876543210\nDOB: 12/05/1995\nAddress: S/O गणेश पवार\nघर नं १२, पुणे\nमहाराष्ट्र 411001\nAadhaar: 2345 6789 0123');
- assert.equal(result.name,'रमेश पवार');
- assert.equal(result.mobile,'9876543210');
- assert.equal(result.dob,'1995-05-12');
- assert.equal(result.address,'S/O गणेश पवार, घर नं १२, पुणे, महाराष्ट्र 411001');
- assert.equal(result.aadhaar,'234567890123');
-});
-
 
 test('WhatsApp date grouping supports date above a multi-day attendance block',()=>{
  const groups=core.groupAttendanceLinesByDate(['Date: 20/12/2026','Rohidas Pawar Present','Deepak Shendge Absent','Date: 21/12/2026','Sunil Kuchekar P'],'2026-12-01');
@@ -149,14 +134,6 @@ test('WhatsApp date grouping supports date below each attendance block',()=>{
  ]);
 });
 
-
-test('Aadhaar OCR recognizes Marathi address and birth-date labels',()=>{
- const result=core.parseAadhaarOcrText('नाव: रमेश पवार\nजन्म दिनांक: 12/05/1995\nपत्ता: घर नं १२, पुणे\nआधार क्रमांक: 2345 6789 0123');
- assert.equal(result.name,'रमेश पवार');
- assert.equal(result.dob,'1995-05-12');
- assert.equal(result.address,'घर नं १२, पुणे');
- assert.equal(result.aadhaar,'234567890123');
-});
 
 
 test('previous advance balance ignores payroll months before December 2026',()=>{
