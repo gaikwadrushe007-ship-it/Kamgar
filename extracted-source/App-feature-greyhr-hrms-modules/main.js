@@ -78,7 +78,7 @@ async function buildExcel(data, filePath) {
   const [year, month] = requestedMonth.split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const canonicalDepartment = value => {
-    const key = String(value || '').normalize('NFKC').trim().toLocaleLowerCase('mr-IN').replace(/[\p{P}\p{S}\\s]+/gu, '');
+    const key = String(value || '').normalize('NFKC').trim().toLocaleLowerCase('mr-IN').replace(/[\p{P}\p{S}\s]+/gu, '');
     const aliases = {
       office:'Office',officestaff:'Office',ऑफिस:'Office',ऑफिसस्टाफ:'Office',
       lonavala:'Lonavala',lonavalastaff:'Lonavala',लोणावळा:'Lonavala',लोणावळास्टाफ:'Lonavala',
