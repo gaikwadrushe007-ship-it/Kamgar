@@ -512,12 +512,24 @@ app.whenReady().then(() => {
           sheet.addRow(['Dipak Godse','C',0]);
           sheet.addRow(['Excel Import Worker','C',15000]);
           sheet.addRow(['Excel Import Worker','C',1000]);
+          sheet.addRow(['Bhagvan Deahmukh','Farn H',12000]);
+          sheet.addRow(['Sunil Kuchekar','Office',15000]);
+          sheet.addRow(['Rushikesh Gaikwad','Farn H',13000]);
+          sheet.addRow(['Ankush Shinde','Farn H',14000]);
+          sheet.addRow(['Mavshi','Farn H',10000]);
+          sheet.addRow(['Laxmi Mavshi','Cleaning',10000]);
           await workbook.xlsx.writeFile(smokeExcelPath);
           const updatedWorkbook=new ExcelJS.Workbook();const updatedSheet=updatedWorkbook.addWorksheet('Roster');
           updatedSheet.addRow(['Name','Department','Salary']);
           updatedSheet.addRow(['Dipak Godse','C',0]);
           updatedSheet.addRow(['Excel Import Worker','C',17000]);
           updatedSheet.addRow(['Excel Import Worker','C',1000]);
+          updatedSheet.addRow(['Bhagvan Deahmukh','Farn H',12000]);
+          updatedSheet.addRow(['Sunil Kuchekar','Office',15000]);
+          updatedSheet.addRow(['Rushikesh Gaikwad','Farn H',13000]);
+          updatedSheet.addRow(['Ankush Shinde','Farn H',14000]);
+          updatedSheet.addRow(['Mavshi','Farn H',10000]);
+          updatedSheet.addRow(['Laxmi Mavshi','Cleaning',10000]);
           await updatedWorkbook.xlsx.writeFile(smokeExcelUpdatePath);smokeWorkbookCreated=true;
         }
         const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs'),employeeDocumentsList:!!document.getElementById('employeeDocumentsList')})`);
@@ -641,6 +653,8 @@ app.whenReady().then(() => {
             const importedState=await window.attendanceAPI.read();
             const importedWorkers=importedState.employees.filter(employee=>employee.name==='Excel Import Worker'&&employee.department==='C');
             if(importedWorkers.length!==1||Number(importedWorkers[0]?.salary)!==18000||importedWorkers[0]?.supervisorId!=='sup-dipak-godse')failures.push('Excel import did not update the existing worker, merge duplicate salary rows or assign the supervisor team');
+            const officeCorrections=['Bhagwan Deshmukh','Sunil Kuchekar','Rishikesh Gaikwad','Ankush Shinde','Mavshi','Laxmi Mavshi'];
+            if(officeCorrections.some(name=>!importedState.employees.some(employee=>employee.name===name&&employee.department==='Office')))failures.push('Fixed Office team department corrections failed during Excel import');
           }
           const loginForm=document.getElementById('hrmsLoginForm');
           if(!loginForm||typeof loginForm.onsubmit!=='function')failures.push('Supervisor login form missing');
