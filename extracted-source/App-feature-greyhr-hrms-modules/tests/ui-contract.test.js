@@ -113,3 +113,12 @@ test('Electron smoke test exercises employee registration, manual attendance and
  assert.ok(main.includes("await importButton.onclick()"));
  assert.ok(main.includes('employeeDocumentsList'));
 });
+
+test('fresh install requires authenticated Admin login instead of local unauthenticated fallback',()=>{
+ assert.ok(renderer.includes('function ensureBootstrapAdmin()'));
+ assert.ok(renderer.includes('ensureBootstrapAdmin();'));
+ assert.ok(renderer.includes('passwordSalt:'));
+ assert.ok(renderer.includes('passwordHash:'));
+ assert.ok(renderer.includes("if(!document.getElementById('hrmsLoginGate')&&db.hrms.users?.length)"));
+ assert.ok(!renderer.includes("id:'local-admin',name:'Administrator',role:'Admin'"));
+});
