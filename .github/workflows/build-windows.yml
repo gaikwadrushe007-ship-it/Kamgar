@@ -1,4 +1,5 @@
 name: Build Kamgar Windows Installer
+# Smoke tests verify generated Excel workbook contents.
 
 on:
   workflow_dispatch:
