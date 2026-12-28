@@ -7,10 +7,12 @@ const HRMSCore = require('./src/hrms-core');
 const smokeTest = process.argv.includes('--smoke-test');
 const smokeUserDataPath = path.join(app.getPath('temp'), 'kamgar-hajeri-smoke-' + process.pid);
 const smokeBackupPath = path.join(smokeUserDataPath, 'smoke-backup.json');
+const smokeExcelPath = path.join(smokeUserDataPath, 'smoke-roster.xlsx');
+let smokeOpenDialogCount = 0;
 if (smokeTest) {
   app.disableHardwareAcceleration(); app.setPath('userData', smokeUserDataPath); fs.mkdirSync(smokeUserDataPath,{recursive:true});
   dialog.showSaveDialog = async () => ({canceled:false,filePath:smokeBackupPath});
-  dialog.showOpenDialog = async () => ({canceled:false,filePaths:[smokeBackupPath]});
+  dialog.showOpenDialog = async () => ({canceled:false,filePaths:[smokeOpenDialogCount++===0?smokeBackupPath:smokeExcelPath]});
 }
 
 let database;
@@ -486,16 +488,24 @@ app.whenReady().then(() => {
   });
   const mainWindow=createWindow();
   if(smokeTest){
-    let attempts=0,smokeFinished=false,hardTimeout;
+    let attempts=0,smokeFinished=false,hardTimeout,smokeWorkbookCreated=false;
     const finish=(code)=>{if(smokeFinished)return;smokeFinished=true;if(hardTimeout)clearTimeout(hardTimeout);try{if(database){database.close();database=null;}}catch{}try{fs.rmSync(smokeUserDataPath,{recursive:true,force:true});}catch{}app.exit(code);};
     hardTimeout=setTimeout(()=>{console.error('HRMS smoke test timed out');finish(1);},30000);
     const checkSmoke=async()=>{
       attempts++;
       try{
+        if(!smokeWorkbookCreated){
+          const workbook=new ExcelJS.Workbook();const sheet=workbook.addWorksheet('Roster');
+          sheet.addRow(['Name','Department','Salary']);
+          sheet.addRow(['Dipak Godse','C',0]);
+          sheet.addRow(['Excel Import Worker','C',15000]);
+          sheet.addRow(['Excel Import Worker','C',1000]);
+          await workbook.xlsx.writeFile(smokeExcelPath);smokeWorkbookCreated=true;
+        }
         const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs'),employeeDocumentsList:!!document.getElementById('employeeDocumentsList')})`);
         if(!ready.ready){if(attempts%10===0)console.log('Waiting for renderer readiness:',attempts);if(attempts>=60)finish(1);else setTimeout(checkSmoke,250);return;}
         const result=await mainWindow.webContents.executeJavaScript(`(async()=>{
-          const failures=[];
+          const failures=[];window.alert=()=>{};
           if(!window.HRMSCore)failures.push('HRMS core missing');
           if(!document.getElementById('dashboardSearch'))failures.push('dashboard search missing');
           if(!document.getElementById('hrmsLoginGate')||!document.getElementById('hrmsLoginForm'))failures.push('first-run admin login gate missing');
@@ -597,6 +607,15 @@ app.whenReady().then(() => {
             await window.attendanceAPI.save({...beforeRestore,employees:[],attendance:[]});
             const restoreResult=await window.attendanceAPI.restore();
             if(restoreResult.canceled||restoreResult.data.employees.length!==beforeRestore.employees.length||!restoreResult.data.hrms.users.some(user=>user.username==='supervisor-smoke'))failures.push('Database restore failed to recover employee or user data');
+          }
+          const importEmployeeButton=document.getElementById('importEmployeeExcel');
+          if(!importEmployeeButton?.onclick)failures.push('Employee Excel import action missing');
+          else{
+            await importEmployeeButton.onclick();
+            await importEmployeeButton.onclick();
+            const importedState=await window.attendanceAPI.read();
+            const importedWorkers=importedState.employees.filter(employee=>employee.name==='Excel Import Worker'&&employee.department==='C');
+            if(importedWorkers.length!==1||Number(importedWorkers[0]?.salary)!==16000||importedWorkers[0]?.supervisorId!=='sup-dipak-godse')failures.push('Excel import did not merge duplicate salary rows or assign the supervisor team');
           }
           const loginForm=document.getElementById('hrmsLoginForm');
           if(!loginForm||typeof loginForm.onsubmit!=='function')failures.push('Supervisor login form missing');
