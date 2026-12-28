@@ -24,14 +24,13 @@ const findEmployee = between('function findEmployeeByName(name, department=', 'f
 const attendanceMatch = between('function attendanceMatchesEmployee(record, employee) {', 'function ensureEmployee');
 const attendanceSummary = between('function getDepartmentAttendanceSummary(employees, records) {', 'function ensureEmployee');
 const visibleTeam = between('function getVisibleEmployees(){', 'function render() {');
-const bootstrapAdmin = between('function ensureBootstrapAdmin(){', 'function hrmsInit(){');
 const parseAttendance = between('function parseLine(line) {', "$('parseWhatsApp').onclick");
 const payrollCalc = between('function calculatePayroll(input){', 'function hrmsRender(tab){');
 const parseDate = 'function parseDateLine(line){return window.HRMSCore.parseDateLine(line);}';
 let generatedId=0;
 const sandbox = { db: { employees: [], attendance: [], supervisors: [] }, activeHrmsUser: null, window: { HRMSCore }, DEFAULT_SUPERVISORS: [], crypto: { randomUUID:()=>`generated-${++generatedId}` } };
-vm.runInNewContext([normalize, firstLast, department, salaryMap, stripSuffix, canonicalEmployee, findEmployee, attendanceMatch, attendanceSummary, visibleTeam, bootstrapAdmin, ensure, migration, parseAttendance, parseDate, payrollCalc,
-  'globalThis.api={normalizePersonName,firstLastNameKey,canonicalDepartmentName,stripAttendanceSuffix,findEmployeeByName,attendanceMatchesEmployee,getDepartmentAttendanceSummary,getVisibleEmployees,getVisibleAttendance,ensureBootstrapAdmin,ensureEmployee,migrateAndDeduplicateEmployees,parseLine,parseDateLine,calculatePayroll};'
+vm.runInNewContext([normalize, firstLast, department, salaryMap, stripSuffix, canonicalEmployee, findEmployee, attendanceMatch, attendanceSummary, visibleTeam, ensure, migration, parseAttendance, parseDate, payrollCalc,
+  'globalThis.api={normalizePersonName,firstLastNameKey,canonicalDepartmentName,stripAttendanceSuffix,findEmployeeByName,attendanceMatchesEmployee,getDepartmentAttendanceSummary,getVisibleEmployees,getVisibleAttendance,ensureEmployee,migrateAndDeduplicateEmployees,parseLine,parseDateLine,calculatePayroll};'
 ].join('\n'), sandbox);
 const api = sandbox.api;
 
@@ -219,18 +218,8 @@ test('employee document files and IDs survive duplicate employee migration',()=>
  assert.ok(sandbox.db.employees[0].documents.some(doc=>doc.name==='Photo.png'));
 });
 
-test('fresh install seeds a salted-hash Admin account and does not duplicate it',()=>{
+test('fresh install does not seed an Admin login account',()=>{
  sandbox.db.hrms={users:[]};
- api.ensureBootstrapAdmin();
- assert.equal(sandbox.db.hrms.users.length,1);
- const user=sandbox.db.hrms.users[0];
- assert.equal(user.role,'Admin');
- assert.equal(user.username,'Admin');
- assert.equal(user.active,true);
- assert.equal(user.passwordSalt.length,32);
- assert.equal(user.passwordHash.length,64);
- assert.equal(user.passwordAlgorithm,'PBKDF2-SHA256');
- assert.ok(!Object.prototype.hasOwnProperty.call(user,'password'));
- api.ensureBootstrapAdmin();
- assert.equal(sandbox.db.hrms.users.length,1);
+ assert.equal(sandbox.db.hrms.users.length,0);
+ assert.equal(typeof api.ensureBootstrapAdmin,'undefined');
 });
