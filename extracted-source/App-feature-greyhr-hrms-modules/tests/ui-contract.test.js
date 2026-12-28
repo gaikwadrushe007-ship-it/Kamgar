@@ -253,3 +253,8 @@ test('Electron smoke test deletes an employee after removing their attendance re
  assert.ok(main.includes('Employee delete action failed'));
  assert.ok(main.includes("deleteEmployeeButton.onclick()"));
 });
+
+test('Electron smoke test verifies Dipak Shendge second-team member mapping',()=>{
+ assert.ok(main.includes("const dipakSecondTeam=['Vaibhav Ambhore','Ajay More','Rohan Gevande']"));
+ assert.ok(main.includes('Dipak Shendge second team mapping failed'));
+});
