@@ -320,11 +320,11 @@ function render() {
   ));
   document.querySelectorAll('[data-attdel]').forEach(b => b.onclick = async () => {
     if (!confirm('ही हजेरी नोंद कायमची काढायची?')) return;
-    visibleAttendance = visibleAttendance.filter(a => a.id !== b.dataset.attdel);
+    db.attendance = db.attendance.filter(a => a.id !== b.dataset.attdel);
     await persist();
   });
   document.querySelectorAll('[data-edit]').forEach(b => b.onclick = async () => {
-    const a = visibleAttendance.find(x => x.id === b.dataset.edit);
+    const a = db.attendance.find(x => x.id === b.dataset.edit);
     if (!a) return;
     const name = prompt('कर्मचारी नाव', a.name);
     if (name === null) return;
@@ -338,7 +338,7 @@ function render() {
     const statusMap = {P:'Present',A:'Absent',HD:'Half Day',L:'Leave'};
     if (!statusMap[choice.trim().toUpperCase()]) return alert('स्थिती P, A, HD किंवा L अशी द्या.');
     const editedEmployee=findEmployeeByName(name,a.department||'');
-    const duplicate = visibleAttendance.some(x => x.id !== a.id && x.date === date && (editedEmployee?attendanceMatchesEmployee(x,editedEmployee):(normalizePersonName(x.name)===normalizePersonName(name)&&canonicalDepartmentName(x.department||'')===canonicalDepartmentName(a.department||''))));
+    const duplicate = db.attendance.some(x => x.id !== a.id && x.date === date && (editedEmployee?attendanceMatchesEmployee(x,editedEmployee):(normalizePersonName(x.name)===normalizePersonName(name)&&canonicalDepartmentName(x.department||'')===canonicalDepartmentName(a.department||''))));
     if (duplicate) return alert('या नावाची या दिनांकाची नोंद आधीच आहे.');
     a.name = editedEmployee?.name || canonicalEmployeeName(name.trim()); a.department=editedEmployee?.department||a.department; a.date = date; a.status = statusMap[choice.trim().toUpperCase()];
     await persist();
@@ -397,7 +397,7 @@ function render() {
   $('employeeEditForm').onsubmit = async e => {
   e.preventDefault();
   const employeeId = $('editEmployeeId').value;
-  const employee = visibleEmployees.find(x => x.id === employeeId);
+  const employee = db.employees.find(x => x.id === employeeId);
   if (!employee) return alert('कर्मचारी नोंद सापडली नाही.');
   const cleanName = employee.isSupervisor ? employee.name : $('editEmployeeName').value.trim();
   const phone = $('editEmployeePhone').value.replace(/\D/g,'');
@@ -410,7 +410,7 @@ function render() {
   if (!cleanName) return alert('नाव रिकामे ठेवता येणार नाही.');
   if (cleanAadhaar && !/^\d{12}$/.test(cleanAadhaar)) return alert('आधार क्रमांक १२ अंकांचा असावा.');
   if (cleanUan && !/^\d{12}$/.test(cleanUan)) return alert('UAN क्रमांक १२ अंकांचा असावा.');
-  if (visibleEmployees.some(x => x.id !== employee.id && window.HRMSCore.employeeNameKey(x.name) === window.HRMSCore.employeeNameKey(cleanName) && canonicalDepartmentName(x.department||'') === canonicalDepartmentName(employee.department||''))) {
+  if (db.employees.some(x => x.id !== employee.id && window.HRMSCore.employeeNameKey(x.name) === window.HRMSCore.employeeNameKey(cleanName) && canonicalDepartmentName(x.department||'') === canonicalDepartmentName(employee.department||''))) {
     return alert('या नावाचा कर्मचारी आधीच आहे.');
   }
   const oldName = employee.name;
@@ -434,7 +434,7 @@ function render() {
     }
   }catch(error){return alert('कागदपत्र वाचता आले नाही: '+(error.message||'अज्ञात त्रुटी'));}
   if(newDocuments.length)employee.documents=[...(employee.documents||[]),...newDocuments];
-  visibleAttendance.forEach(a => {
+  db.attendance.forEach(a => {
     if (window.HRMSCore.employeeNameKey(a.name)===oldNameKey && window.HRMSCore.canonicalDepartmentKey(a.department||'')===oldDepartmentKey) a.name = cleanName;
   });
   try {
@@ -448,7 +448,7 @@ document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     const target=visibleEmployees.find(e=>e.id===b.dataset.del);
     if(target?.isSupervisor) return alert('Supervisor ची कायमस्वरूपी नोंद काढता येणार नाही.');
     if (!confirm('हा कर्मचारी यादीतून काढायचा? जुन्या हजेरी नोंदी कायम राहतील.')) return;
-    visibleEmployees = visibleEmployees.filter(e => e.id !== b.dataset.del);
+    db.employees = db.employees.filter(e => e.id !== b.dataset.del);
     await persist();
   });
   $('employeeNames').innerHTML = visibleEmployees.map(e => '<option value="' + esc(e.name) + '"></option>').join('');
@@ -465,14 +465,14 @@ $('attendanceForm').onsubmit = async e => {
   }
   const employee = ensureEmployee(name, department);
   if (!employee) { $('attFormResult').textContent='या नावाचे एकापेक्षा जास्त कर्मचारी आढळले. योग्य विभाग निवडा.'; return; }
-  const existing = visibleAttendance.filter(a => a.date === date && attendanceMatchesEmployee(a,employee));
+  const existing = db.attendance.filter(a => a.date === date && attendanceMatchesEmployee(a,employee));
   if (existing.length) {
     const primary=existing[0];
     primary.name=employee.name; primary.status=$('attStatus').value; primary.department=employee.department||department; primary.supervisorId=employee.supervisorId||null; primary.source='manual';
-    if(existing.length>1){const duplicateIds=new Set(existing.slice(1).map(x=>x.id));visibleAttendance=visibleAttendance.filter(x=>!duplicateIds.has(x.id));}
+    if(existing.length>1){const duplicateIds=new Set(existing.slice(1).map(x=>x.id));db.attendance=db.attendance.filter(x=>!duplicateIds.has(x.id));}
     $('attFormResult').textContent='आधीची हजेरी अद्ययावत केली.';
   } else {
-    visibleAttendance.push({id:crypto.randomUUID(),name:employee.name,date,status:$('attStatus').value,department:employee.department||department,supervisorId:employee.supervisorId||null,source:'manual'});
+    db.attendance.push({id:crypto.randomUUID(),name:employee.name,date,status:$('attStatus').value,department:employee.department||department,supervisorId:employee.supervisorId||null,source:'manual'});
     $('attFormResult').textContent='हजेरी जतन केली.';
   }
   e.target.reset(); $('attDate').value = today;
