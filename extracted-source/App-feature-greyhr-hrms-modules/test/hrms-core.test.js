@@ -169,3 +169,12 @@ test('previous advance balance ignores payroll months before December 2026',()=>
  assert.equal(core.previousAdvanceBalance(payroll,'e1','2027-01'),300);
  assert.equal(core.previousAdvanceBalance(payroll,'e1','2027-02'),100);
 });
+
+test('PBKDF2 password hashes are salted and deterministic for the same salt',async()=>{
+ const first=await core.hashPassword('sample-password','salt-one');
+ const same=await core.hashPassword('sample-password','salt-one');
+ const different=await core.hashPassword('sample-password','salt-two');
+ assert.equal(first.length,64);
+ assert.equal(first,same);
+ assert.notEqual(first,different);
+});
