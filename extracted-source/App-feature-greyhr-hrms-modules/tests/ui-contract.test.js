@@ -182,6 +182,7 @@ test('Electron smoke test imports Excel twice and verifies duplicate salary merg
  assert.ok(main.includes("addRow(['Name','Department','Salary'])"));
  assert.ok(main.includes("await importEmployeeButton.onclick();"));
  assert.ok(main.includes("Excel import did not update the existing worker, merge duplicate salary rows or assign the supervisor team"));
+ assert.ok(main.includes('Fixed Office team department corrections failed during Excel import'));
 });
 
 test('Excel import builds the supervisor alias lookup and normalizes header whitespace',()=>{
