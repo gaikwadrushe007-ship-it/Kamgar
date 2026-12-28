@@ -726,6 +726,19 @@ app.whenReady().then(() => {
             shiftForm.elements.namedItem('end').value='20:00';
             await shiftForm.onsubmit({preventDefault(){},target:shiftForm});
             if((await window.attendanceAPI.read()).hrms.shifts.length!==1)failures.push('Overlapping shift was not blocked');
+            const editShiftButton=document.querySelector('[data-edit-shift]');
+            if(!editShiftButton)failures.push('Shift edit action missing');
+            else{
+              editShiftButton.click();
+              const currentShiftForm=document.getElementById('hrForm');
+              currentShiftForm.elements.namedItem('name').value='Night';
+              currentShiftForm.elements.namedItem('start').value='10:00';
+              currentShiftForm.elements.namedItem('end').value='18:00';
+              await currentShiftForm.onsubmit({preventDefault(){},target:currentShiftForm});
+              const deleteShiftButton=document.querySelector('[data-delete-shift]');
+              if(!deleteShiftButton)failures.push('Shift delete action missing');
+              else{await deleteShiftButton.onclick();if((await window.attendanceAPI.read()).hrms.shifts.length!==0)failures.push('Shift edit or delete failed');}
+            }
           }
           window.hrmsRender('time');
           const overtimeForm=document.getElementById('otForm'),holidayForm=document.getElementById('holidayForm');
