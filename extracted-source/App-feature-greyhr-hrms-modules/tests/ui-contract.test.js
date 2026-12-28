@@ -74,3 +74,13 @@ test('monthly department dashboard summary has its own grid area above backup co
  assert.ok(css.includes('#dashboard>.panel:nth-child(6){grid-area:monthly}'));
  assert.ok(css.includes('#dashboard>.panel:nth-child(7){grid-area:backup}'));
 });
+
+test('Supervisor login is assigned to one team and dashboard data is scoped to that team',()=>{
+ assert.match(renderer,/Supervisor:\{views:\['dashboard'\],tabs:\[\]\}/);
+ assert.ok(renderer.includes('getVisibleEmployees()'));
+ assert.ok(renderer.includes('getVisibleAttendance()'));
+ assert.ok(renderer.includes('employee.supervisorId===activeHrmsUser.supervisorId'));
+ assert.ok(renderer.includes('name="supervisorId"'));
+ assert.ok(renderer.includes("v.role==='Supervisor'&&!v.supervisorId"));
+ assert.ok(renderer.includes('supervisorId:u.supervisorId||null'));
+});
