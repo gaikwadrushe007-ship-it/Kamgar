@@ -159,7 +159,7 @@ function migrateAndDeduplicateEmployees() {
     return name + '|dept:' + dept;
   };
   for (const raw of db.employees) {
-    const e = {...raw,id:raw.id||crypto.randomUUID(),name:canonicalEmployeeName(String(raw.name||'').trim().replace(/\s+/g,' ')),department:canonicalDepartmentName(raw.department||'')};
+    const e = {...raw,id:raw.id||crypto.randomUUID(),name:canonicalEmployeeName(String(raw.name||'').trim().replace(/\s+/g,' ')),department:canonicalDepartmentName(raw.department||''),documents:(Array.isArray(raw.documents)?raw.documents:[]).map(doc=>({...doc,id:doc.id||crypto.randomUUID()}))};
     const key = identityKey(e);
     e.salaryByDepartment=normalizeSalaryByDepartment(e.salaryByDepartment,e.department,e.salary);
     if (!normalizePersonName(e.name)) continue;
@@ -179,6 +179,12 @@ function migrateAndDeduplicateEmployees() {
       master.salaryByDepartment=masterSalaryMap;
       master.salary=Number(master.salary||0)+Number(e.salary||0);
       master.allDays=!!(master.allDays||e.allDays);
+      const documentMap=new Map();
+      for(const doc of [...(master.documents||[]),...(e.documents||[])]){
+        const documentKey=doc.id||[doc.name||'',doc.type||'',doc.dataUrl||''].join('|');
+        if(!documentMap.has(documentKey))documentMap.set(documentKey,{...doc,id:doc.id||crypto.randomUUID()});
+      }
+      master.documents=[...documentMap.values()];
       if (Number(e.sortOrder??-1)>Number(master.sortOrder??-1)) { master.sortOrder=e.sortOrder; master.supervisorId=e.supervisorId||master.supervisorId||null; }
     }
   }
