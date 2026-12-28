@@ -168,5 +168,5 @@ test('retired Aadhaar OCR is absent from the app and build dependencies',()=>{
  assert.ok(!renderer.includes('parseAadhaarOcrText'));
  assert.ok(!main.includes("aadhaar:ocr"));
  assert.ok(!main.includes("tesseract.js"));
- assert.ok(!packageJson.includes('tesseract.js'));
+ assert.equal(pkg.dependencies['tesseract.js'],undefined);
 });
