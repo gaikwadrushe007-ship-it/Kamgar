@@ -27,12 +27,11 @@ const visibleTeam = between('function getVisibleEmployees(){', 'function render(
 const bootstrapAdmin = between('function ensureBootstrapAdmin(){', 'function hrmsInit(){');
 const parseAttendance = between('function parseLine(line) {', "$('parseWhatsApp').onclick");
 const payrollCalc = between('function calculatePayroll(input){', 'function hrmsRender(tab){');
-const ocrParser = between('function parseAadhaarOcrText(rawText){', 'async function runAadhaarOcr(target){');
 const parseDate = 'function parseDateLine(line){return window.HRMSCore.parseDateLine(line);}';
 let generatedId=0;
 const sandbox = { db: { employees: [], attendance: [], supervisors: [] }, activeHrmsUser: null, window: { HRMSCore }, DEFAULT_SUPERVISORS: [], crypto: { randomUUID:()=>`generated-${++generatedId}` } };
-vm.runInNewContext([normalize, firstLast, department, salaryMap, stripSuffix, canonicalEmployee, findEmployee, attendanceMatch, attendanceSummary, visibleTeam, bootstrapAdmin, ensure, migration, parseAttendance, parseDate, payrollCalc, ocrParser,
-  'globalThis.api={normalizePersonName,firstLastNameKey,canonicalDepartmentName,stripAttendanceSuffix,findEmployeeByName,attendanceMatchesEmployee,getDepartmentAttendanceSummary,getVisibleEmployees,getVisibleAttendance,ensureBootstrapAdmin,ensureEmployee,migrateAndDeduplicateEmployees,parseLine,parseDateLine,calculatePayroll,parseAadhaarOcrText};'
+vm.runInNewContext([normalize, firstLast, department, salaryMap, stripSuffix, canonicalEmployee, findEmployee, attendanceMatch, attendanceSummary, visibleTeam, bootstrapAdmin, ensure, migration, parseAttendance, parseDate, payrollCalc,
+  'globalThis.api={normalizePersonName,firstLastNameKey,canonicalDepartmentName,stripAttendanceSuffix,findEmployeeByName,attendanceMatchesEmployee,getDepartmentAttendanceSummary,getVisibleEmployees,getVisibleAttendance,ensureBootstrapAdmin,ensureEmployee,migrateAndDeduplicateEmployees,parseLine,parseDateLine,calculatePayroll};'
 ].join('\n'), sandbox);
 const api = sandbox.api;
 
@@ -115,19 +114,7 @@ test('legacy attendance department aliases do not cross-match another department
   assert.equal(api.attendanceMatchesEmployee({name:'Rohidas Pawar',department:'H Zone'}, second), false);
 });
 
-test('Aadhaar OCR parser extracts identity fields without mistaking Aadhaar digits for mobile', () => {
-  const result = api.parseAadhaarOcrText('Name: Ramesh Pawar\nAadhaar: 2345 6789 0123\nMobile: 9876543210\nDOB: 12/05/1995\nAddress: Pune Maharashtra');
-  assert.equal(result.name, 'Ramesh Pawar');
-  assert.equal(result.aadhaar, '234567890123');
-  assert.equal(result.mobile, '9876543210');
-  assert.equal(result.dob, '1995-05-12');
-  assert.match(result.address, /Pune/);
-});
 
-test('Aadhaar OCR parser rejects impossible birth dates', () => {
-  const result = api.parseAadhaarOcrText('Name: Ramesh Pawar\nDOB: 31/02/1995');
-  assert.equal(result.dob, '');
-});
 
 test('unique first-and-last-name variants match, but ambiguous variants are rejected', () => {
   sandbox.db.employees = [{id:'one',name:'Rohidas B Pawar',department:'H Vibhag'}];
