@@ -239,3 +239,7 @@ test('Electron smoke test re-imports WhatsApp attendance as an update without du
  assert.ok(main.includes('WhatsApp re-import did not update existing attendance without duplication'));
  assert.ok(main.includes("updatedAttendance.length!==1"));
 });
+
+test('Electron smoke test updates manual attendance on the same date without duplication',()=>{
+ assert.ok(main.includes('Manual attendance update created a duplicate or failed to update status'));
+});
