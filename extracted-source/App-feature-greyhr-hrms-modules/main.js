@@ -494,7 +494,7 @@ app.whenReady().then(() => {
       try{
         const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs'),employeeDocumentsList:!!document.getElementById('employeeDocumentsList')})`);
         if(!ready.ready){if(attempts%10===0)console.log('Waiting for renderer readiness:',attempts);if(attempts>=60)finish(1);else setTimeout(checkSmoke,250);return;}
-        const result=await mainWindow.webContents.executeJavaScript(`(()=>{
+        const result=await mainWindow.webContents.executeJavaScript(`(async()=>{
           const failures=[];
           if(!window.HRMSCore)failures.push('HRMS core missing');
           if(!document.getElementById('dashboardSearch'))failures.push('dashboard search missing');
@@ -523,6 +523,32 @@ app.whenReady().then(() => {
           if(payroll.error||payroll.value.pf!==870.97)failures.push('Payroll calculation failed');
           if(window.HRMSCore.previousAdvanceBalance([{employeeId:'smoke',month:'2026-11',remainingAdvance:900},{employeeId:'smoke',month:'2026-12',remainingAdvance:300}],'smoke','2027-01')!==300)failures.push('December payroll start-date rule failed');
           if(!window.HRMSCore.hasLeaveOverlap([{employeeId:'smoke',from:'2026-12-10',to:'2026-12-12',status:'Pending'}],{employeeId:'smoke',from:'2026-12-12',to:'2026-12-13'}))failures.push('Leave overlap validation failed');
+          const smokeName='Smoke Test Employee';
+          const employeeForm=document.getElementById('employeeForm');
+          if(!employeeForm||typeof employeeForm.onsubmit!=='function')failures.push('employee registration submit handler missing');
+          else{
+            document.getElementById('empName').value=smokeName;
+            document.getElementById('empSalary').value='18000';
+            document.getElementById('empDepartment').value='Office';
+            await employeeForm.onsubmit({preventDefault(){},target:employeeForm});
+            if(![...document.getElementById('employeeNames').options].some(x=>x.value===smokeName))failures.push('employee registration save failed');
+          }
+          const attendanceForm=document.getElementById('attendanceForm');
+          if(!attendanceForm||typeof attendanceForm.onsubmit!=='function')failures.push('manual attendance submit handler missing');
+          else{
+            document.getElementById('attName').value=smokeName;
+            document.getElementById('attDate').value='2026-12-28';
+            document.getElementById('attDepartment').value='Office';
+            document.getElementById('attStatus').value='Present';
+            await attendanceForm.onsubmit({preventDefault(){},target:attendanceForm});
+            if(!document.getElementById('attendanceList').textContent.includes(smokeName))failures.push('manual attendance save failed');
+          }
+          const importText=document.getElementById('waText'),importDate=document.getElementById('importDate'),importButton=document.getElementById('parseWhatsApp');
+          if(importText&&importDate&&importButton?.onclick){
+            importText.value=smokeName+' Absent';importDate.value='2026-12-29';
+            await importButton.onclick();
+            if(!document.getElementById('importResult').textContent.includes('1 नवीन'))failures.push('WhatsApp attendance import failed');
+          }else failures.push('WhatsApp import controls missing');
           return {failures};
         })()`);
         if(result.failures.length){console.error('HRMS smoke test failed:',result.failures.join('; '));finish(1);}else{console.log('HRMS smoke test passed');finish(0);}
