@@ -3,7 +3,6 @@ const path = require('path');
 const fs = require('fs');
 const Database = require('better-sqlite3');
 const ExcelJS = require('exceljs');
-const { createWorker } = require('tesseract.js');
 const HRMSCore = require('./src/hrms-core');
 const smokeTest = process.argv.includes('--smoke-test');
 const smokeUserDataPath = path.join(app.getPath('temp'), 'kamgar-hajeri-smoke-' + process.pid);
@@ -278,16 +277,6 @@ app.whenReady().then(() => {
     writeDb(parsed);
     return { canceled: false, data: parsed };
   });
-  ipcMain.handle('aadhaar:ocr', async () => {
-    const result=await dialog.showOpenDialog({title:'आधार कार्डचा फोटो निवडा',properties:['openFile'],filters:[{name:'Images',extensions:['png','jpg','jpeg','bmp','webp']}]});
-    if(result.canceled||!result.filePaths[0])return {canceled:true};
-    let worker;
-    try {
-      worker=await createWorker('eng+mar',1,{langPath:path.join(__dirname,'ocr-data'),gzip:false,logger:()=>{}});
-      const recognized=await worker.recognize(result.filePaths[0]);
-      return {canceled:false,text:recognized.data.text||''};
-    } finally { if(worker)await worker.terminate(); }
-  });
   ipcMain.handle('employees:templateExcel', async () => {
     const result = await dialog.showSaveDialog({
       title: 'नमुना कर्मचारी Excel जतन करा',
@@ -524,8 +513,6 @@ app.whenReady().then(() => {
           const headerDates=window.HRMSCore.groupAttendanceLinesByDate(['Date: 20/12/2026','Rohidas Pawar Present','Date: 21/12/2026','Sunil Kuchekar P'],'2026-12-01');
           const footerDates=window.HRMSCore.groupAttendanceLinesByDate(['Rohidas Pawar Present','Date: 20/12/2026','Sunil Kuchekar P','Date: 21/12/2026'],'2026-12-01');
           if(headerDates.map(x=>x.date).join(',')!=='2026-12-20,2026-12-21'||footerDates.map(x=>x.date).join(',')!=='2026-12-20,2026-12-21')failures.push('WhatsApp date placement failed');
-          const ocr=window.HRMSCore.parseAadhaarOcrText('नाव: रमेश पवार\\nMobile: 9876543210\\nDOB: 12/05/1995\\nAddress: S/O गणेश पवार\\nघर नं १२, पुणे\\nमहाराष्ट्र 411001\\nAadhaar: 2345 6789 0123');
-          if(ocr.name!=='रमेश पवार'||ocr.aadhaar!=='234567890123'||ocr.mobile!=='9876543210'||ocr.dob!=='1995-05-12'||!ocr.address.includes('पुणे'))failures.push('Aadhaar OCR field parsing failed');
           const payroll=window.HRMSCore.calculatePayroll({employeeId:'smoke',month:'2026-12',monthDays:31,paidDays:15,gross:31000,pfWage:15000,pfRate:12,esiRate:0,pt:200,oldAdvance:100,advance:0,advanceCut:50,other:0,overtimeHours:0,overtimePay:0});
           if(payroll.error||payroll.value.pf!==870.97)failures.push('Payroll calculation failed');
           if(window.HRMSCore.previousAdvanceBalance([{employeeId:'smoke',month:'2026-11',remainingAdvance:900},{employeeId:'smoke',month:'2026-12',remainingAdvance:300}],'smoke','2027-01')!==300)failures.push('December payroll start-date rule failed');
