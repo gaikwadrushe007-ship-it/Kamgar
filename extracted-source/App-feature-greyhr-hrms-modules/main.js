@@ -712,10 +712,10 @@ app.whenReady().then(() => {
             const departmentSheet=monthlyBook.getWorksheet('विभागनिहाय हजेरी');
             const completeSheet=monthlyBook.getWorksheet('संपूर्ण हजेरी');
             if(monthlyBook.worksheets.length!==2||!departmentSheet||!completeSheet)failures.push('Monthly Excel export sheet structure failed');
-            if(departmentSheet&&departmentSheet.getRow(1).cellCount!==33)failures.push('Monthly Excel export did not create 31 day columns plus department, name and total');
+            if(departmentSheet&&departmentSheet.getRow(1).cellCount!==34)failures.push('Monthly Excel export did not create 31 day columns plus department, name and total');
             const allDaysRow=departmentSheet&&departmentSheet.getRows(2,departmentSheet.rowCount-1).find(row=>row.getCell(2).value==='All Days Smoke');
-            if(!allDaysRow||Array.from({length:31},(_,i)=>allDaysRow.getCell(i+3).value).some(value=>value!=='P')||allDaysRow.getCell(33).value!==31)failures.push('All-days employee was not counted for all 31 days');
-            const sundayCell=allDaysRow?.getCell(3+6);
+            if(!allDaysRow||Array.from({length:31},(_,i)=>allDaysRow.getCell(i+3).value).some(value=>value!=='P')||allDaysRow.getCell(34).value!==31)failures.push('All-days employee was not counted for all 31 days');
+            const sundayCell=allDaysRow?.getCell(8);
             if(!sundayCell?.fill||sundayCell.fill.type!=='pattern')failures.push('Sunday highlighting missing from monthly Excel export');
             const filtered=await window.attendanceAPI.exportExcel({employees:exportEmployees,attendance:exportAttendance,reportMonth:'2026-12',departmentFilter:'C'});
             if(filtered.canceled)failures.push('Department-filtered monthly Excel export failed');
