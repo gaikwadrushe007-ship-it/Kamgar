@@ -265,7 +265,6 @@ function getVisibleAttendance(){
   if(activeHrmsUser?.role!=='Supervisor')return db.attendance;
   const ids=new Set(getVisibleEmployees().map(employee=>employee.id));
   return db.attendance.filter(record=>{
-    if(record.supervisorId===activeHrmsUser.supervisorId)return true;
     const employee=findEmployeeByName(record.name,record.department||'');
     return !!employee&&ids.has(employee.id);
   });
