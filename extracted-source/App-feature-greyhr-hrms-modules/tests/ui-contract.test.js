@@ -170,3 +170,10 @@ test('retired Aadhaar OCR is absent from the app and build dependencies',()=>{
  assert.ok(!main.includes("tesseract.js"));
  assert.equal(pkg.dependencies['tesseract.js'],undefined);
 });
+
+test('backup and restore are exercised through the Electron IPC round trip',()=>{
+ assert.ok(main.includes("ipcMain.handle('db:backup'"));
+ assert.ok(main.includes("ipcMain.handle('db:restore'"));
+ assert.ok(main.includes("const smokeBackupPath"));
+ assert.ok(main.includes("Database restore failed to recover employee or user data"));
+});
