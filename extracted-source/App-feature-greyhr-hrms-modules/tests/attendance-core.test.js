@@ -23,14 +23,15 @@ const migration = between('function migrateAndDeduplicateEmployees() {', 'const 
 const findEmployee = between('function findEmployeeByName(name, department=', 'function attendanceMatchesEmployee');
 const attendanceMatch = between('function attendanceMatchesEmployee(record, employee) {', 'function ensureEmployee');
 const attendanceSummary = between('function getDepartmentAttendanceSummary(employees, records) {', 'function ensureEmployee');
+const visibleTeam = between('function getVisibleEmployees(){', 'function render() {');
 const parseAttendance = between('function parseLine(line) {', "$('parseWhatsApp').onclick");
 const payrollCalc = between('function calculatePayroll(input){', 'function hrmsRender(tab){');
 const ocrParser = between('function parseAadhaarOcrText(rawText){', 'async function runAadhaarOcr(target){');
 const parseDate = 'function parseDateLine(line){return window.HRMSCore.parseDateLine(line);}';
 let generatedId=0;
-const sandbox = { db: { employees: [], supervisors: [] }, window: { HRMSCore }, DEFAULT_SUPERVISORS: [], crypto: { randomUUID:()=>`generated-${++generatedId}` } };
-vm.runInNewContext([normalize, firstLast, department, salaryMap, stripSuffix, canonicalEmployee, findEmployee, attendanceMatch, attendanceSummary, ensure, migration, parseAttendance, parseDate, payrollCalc, ocrParser,
-  'globalThis.api={normalizePersonName,firstLastNameKey,canonicalDepartmentName,stripAttendanceSuffix,findEmployeeByName,attendanceMatchesEmployee,getDepartmentAttendanceSummary,ensureEmployee,migrateAndDeduplicateEmployees,parseLine,parseDateLine,calculatePayroll,parseAadhaarOcrText};'
+const sandbox = { db: { employees: [], attendance: [], supervisors: [] }, activeHrmsUser: null, window: { HRMSCore }, DEFAULT_SUPERVISORS: [], crypto: { randomUUID:()=>`generated-${++generatedId}` } };
+vm.runInNewContext([normalize, firstLast, department, salaryMap, stripSuffix, canonicalEmployee, findEmployee, attendanceMatch, attendanceSummary, visibleTeam, ensure, migration, parseAttendance, parseDate, payrollCalc, ocrParser,
+  'globalThis.api={normalizePersonName,firstLastNameKey,canonicalDepartmentName,stripAttendanceSuffix,findEmployeeByName,attendanceMatchesEmployee,getDepartmentAttendanceSummary,getVisibleEmployees,getVisibleAttendance,ensureEmployee,migrateAndDeduplicateEmployees,parseLine,parseDateLine,calculatePayroll,parseAadhaarOcrText};'
 ].join('\n'), sandbox);
 const api = sandbox.api;
 
@@ -191,4 +192,24 @@ test('manual attendance cannot create a duplicate employee variant in another de
  assert.equal(api.ensureEmployee('Rohidas Pawar','H Vibhag').id,'master');
  assert.equal(api.ensureEmployee('Rohidas Pawar','G Vibhag'),null);
  assert.equal(sandbox.db.employees.length,1);
+});
+
+test('Supervisor dashboard scope returns only assigned team employees and attendance',()=>{
+ sandbox.db.employees=[
+  {id:'team-a1',name:'Rohidas Pawar',department:'H',supervisorId:'sup-a'},
+  {id:'team-a2',name:'Deepak Shendge',department:'D',supervisorId:'sup-a'},
+  {id:'team-b1',name:'Sunil Kuchekar',department:'Office',supervisorId:'sup-b'},
+  {id:'sup-a-row',name:'Jagdish Pagare',department:'H',supervisorId:'sup-a',isSupervisor:true}
+ ];
+ sandbox.db.attendance=[
+  {id:'att-a',name:'Rohidas Pawar',department:'H',supervisorId:'sup-a',status:'Present'},
+  {id:'att-b',name:'Sunil Kuchekar',department:'Office',supervisorId:'sup-b',status:'Absent'},
+  {id:'att-a-legacy',name:'Deepak Shendge',department:'D',status:'Present'}
+ ];
+ sandbox.activeHrmsUser={role:'Supervisor',supervisorId:'sup-a'};
+ assert.deepEqual(api.getVisibleEmployees().map(x=>x.id),['team-a1','team-a2']);
+ assert.deepEqual(api.getVisibleAttendance().map(x=>x.id),['att-a','att-a-legacy']);
+ sandbox.activeHrmsUser={role:'Admin'};
+ assert.equal(api.getVisibleEmployees().length,4);
+ assert.equal(api.getVisibleAttendance().length,3);
 });
