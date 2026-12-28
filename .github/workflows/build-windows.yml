@@ -121,19 +121,48 @@ jobs:
             throw "No recognized Windows installer script or Electron packaging dependency was found."
           }
 
-      - name: Verify installer exists
+      - name: Install and launch packaged Windows app
+        timeout-minutes: 5
         shell: pwsh
         run: |
-          $files = Get-ChildItem $env:PROJECT_DIR -Recurse -File -Include *.exe
-          if (!$files) { throw "Build completed but no .exe installer was found." }
-          $files | Select-Object FullName, Length
-          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\verified-installer" | Out-Null
-          $files | Copy-Item -Destination "$env:GITHUB_WORKSPACE\verified-installer" -Force
+          $installer = Join-Path $env:PROJECT_DIR "release\KAMGAR HAJERI-Setup-1.0.0.exe"
+          if (!(Test-Path $installer)) { throw "Expected NSIS installer not found: $installer" }
+          $installDir = Join-Path $env:RUNNER_TEMP "KamgarInstalled"
+          $install = Start-Process -FilePath $installer -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "NSIS installer failed with exit code $($install.ExitCode)" }
+          $appExe = Join-Path $installDir "KAMGAR HAJERI.exe"
+          if (!(Test-Path $appExe)) { throw "Installed app executable missing: $appExe" }
+          $stdout = Join-Path $env:RUNNER_TEMP "kamgar-installed-smoke.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "kamgar-installed-smoke.stderr.log"
+          $env:ELECTRON_ENABLE_LOGGING = "1"
+          $process = Start-Process -FilePath $appExe -ArgumentList @("--smoke-test", "--disable-gpu", "--no-sandbox") -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          if (!$process.WaitForExit(120000)) {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            throw "Installed app did not finish its smoke test within 120 seconds."
+          }
+          $outText = if (Test-Path $stdout) { Get-Content $stdout -Raw } else { "" }
+          $errText = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { "" }
+          Write-Host $outText
+          Write-Host $errText
+          if ($process.ExitCode -ne 0) { throw "Installed app smoke test failed with exit code $($process.ExitCode)." }
+          if (($outText + $errText) -notmatch "HRMS smoke test passed") { throw "Installed app did not report successful HRMS smoke test." }
+
+      - name: Verify and stage only the NSIS installer
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:PROJECT_DIR "release\KAMGAR HAJERI-Setup-1.0.0.exe"
+          if (!(Test-Path $installer)) { throw "Expected NSIS installer not found: $installer" }
+          $item = Get-Item $installer
+          if ($item.Length -lt 50000000) { throw "Installer size is unexpectedly small: $($item.Length) bytes" }
+          $destination = Join-Path $env:GITHUB_WORKSPACE "verified-installer"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          Copy-Item -LiteralPath $installer -Destination $destination -Force
+          Get-Item (Join-Path $destination $item.Name) | Select-Object FullName, Length
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: Kamgar-Windows-Installer
-          path: verified-installer/*.exe
+          path: verified-installer/KAMGAR HAJERI-Setup-1.0.0.exe
           if-no-files-found: error
           retention-days: 14
