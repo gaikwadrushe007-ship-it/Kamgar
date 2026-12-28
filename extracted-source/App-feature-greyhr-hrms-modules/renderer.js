@@ -214,7 +214,17 @@ async function persist() { await window.attendanceAPI.save(db); render(); }
 function show(view, hrTab) {
   if(activeHrmsUser && !(HRMS_ROLE_ACCESS[activeHrmsUser.role]?.views||[]).includes(view)) return alert('तुमच्या भूमिकेला या विभागाची परवानगी नाही.');
   document.querySelectorAll('.view').forEach(x => x.classList.add('hidden'));
-  $(view).classList.remove('hidden');
+  let target=$(view);
+  if(!target && view==='hrms' && db && typeof hrmsInit==='function'){
+    try{hrmsInit();}catch(error){reportAppError(error,'HRMS स्क्रीन सुरू करताना त्रुटी');}
+    target=$(view);
+  }
+  if(!target){
+    if(!db) return;
+    reportAppError(new Error('स्क्रीन उपलब्ध नाही: '+view),'Navigation त्रुटी');
+    return;
+  }
+  target.classList.remove('hidden');
   document.querySelectorAll('.nav').forEach(x => {
     const active = x.dataset.view === view && (view !== 'hrms' || (hrTab ? x.dataset.hrTab === hrTab : !x.dataset.hrTab));
     x.classList.toggle('active', active);
