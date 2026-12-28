@@ -265,14 +265,12 @@ function applyKnownDepartmentAssignments(){
     ['Mavshi','Mavshi'],['Laxmi Mavshi','Laxmi Mavshi']
   ];
   const byKey=new Map(overrides.map(([source,name])=>[window.HRMSCore.employeeNameKey(source),name]));
-  const moved=new Map();
   db.employees.forEach(employee=>{
     const canonical=byKey.get(window.HRMSCore.employeeNameKey(employee.name));
     if(!canonical)return;
     employee.name=canonical;
     employee.department='Office';
     employee.salaryByDepartment=normalizeSalaryByDepartment(employee.salaryByDepartment,'Office',employee.salary);
-    moved.set(window.HRMSCore.employeeNameKey(canonical),canonical);
   });
   db.attendance.forEach(record=>{
     const canonical=byKey.get(window.HRMSCore.employeeNameKey(record.name));
