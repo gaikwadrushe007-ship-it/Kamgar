@@ -253,9 +253,16 @@ function table(headers, rows) {
 }
 const statusMr = s => ({Present:'P',Absent:'A','Half Day':'HD',Leave:'L'}[s] || s);
 function supervisorOptions(employee) {
-  const list=(db.supervisors||DEFAULT_SUPERVISORS).filter(x=>canonicalDepartmentName(x.department||'')===canonicalDepartmentName(employee.department||''));
+  const list=(db.supervisors||DEFAULT_SUPERVISORS);
   if(employee.isSupervisor) return '<option value="'+esc(employee.id)+'" selected>स्वतः सुपरवायझर</option>';
   return '<option value="">टीम निवडा</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(employee.supervisorId===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+}
+function applyKnownSupervisorAssignments(){
+  const supervisors=db.supervisors||DEFAULT_SUPERVISORS;
+  const dipakId=supervisors.find(x=>window.HRMSCore.employeeNameKey(x.name)===window.HRMSCore.employeeNameKey('Dipak Shendge'))?.id;
+  if(!dipakId)return;
+  const secondTeam=new Set(['Vaibhav Ambhore','Ajay More','Rohan Gevande'].map(name=>window.HRMSCore.employeeNameKey(name)));
+  db.employees.forEach(employee=>{if(secondTeam.has(window.HRMSCore.employeeNameKey(employee.name)))employee.supervisorId=dipakId;});
 }
 function getVisibleEmployees(){
   if(activeHrmsUser?.role!=='Supervisor')return db.employees;
@@ -360,7 +367,7 @@ function render() {
     const employee=visibleEmployees.find(e=>e.id===el.dataset.empsup);
     if(!employee||employee.isSupervisor)return;
     const supervisor=(db.supervisors||[]).find(x=>x.id===el.value);
-    if(el.value&&(!supervisor||supervisor.department!==employee.department))return alert('कर्मचारी आणि सुपरवायझर एकाच विभागात असणे आवश्यक आहे.');
+    if(el.value&&!supervisor)return alert('निवडलेला सुपरवायझर सापडला नाही.');
     employee.supervisorId=el.value||null;
     await persist();
   });
@@ -558,6 +565,7 @@ $('importEmployeeExcel').onclick = async () => {
     db.employees=db.employees.filter(employee=>!(window.HRMSCore.employeeNameKey(employee.name)===window.HRMSCore.employeeNameKey('Raju Jadhav')&&employee.supervisorId===namdevSupervisorId&&!importedKeys.has(window.HRMSCore.employeeNameKey(employee.name))));
     db.employees.forEach((employee,index)=>{if(!importedKeys.has(window.HRMSCore.employeeNameKey(canonicalEmployeeName(employee.name)))) employee.sortOrder=100000+index;});
     migrateAndDeduplicateEmployees();
+    applyKnownSupervisorAssignments();
     db.attendance.forEach(record=>{if(!record.supervisorId){const employee=findEmployeeByName(record.name,record.department||'')||findEmployeeByName(record.name);if(employee)record.supervisorId=employee.supervisorId||null;}});
     await persist();
     alert('Excel टीम अपडेट पूर्ण. नवीन कर्मचारी: '+added+', अद्ययावत कर्मचारी: '+updated+', काढलेले कर्मचारी: '+removedRaju+', अस्पष्ट नावे: '+ambiguous+'. अस्पष्ट नावे बदललेली नाहीत. जुनी हजेरी मूळ नावांशी जुळवली आहे.');
@@ -687,6 +695,7 @@ $('restoreBtn').onclick = async () => {
   db.attendance = db.attendance.map(a => ({...a,id:a.id||crypto.randomUUID(),department:canonicalDepartmentName(a.department||'')}));
   await window.attendanceAPI.backupSnapshot(db);
   migrateAndDeduplicateEmployees();
+  applyKnownSupervisorAssignments();
   db.hrms = {leaves:[],shifts:[],payroll:[],approvals:[],overtime:[],holidays:[],users:[],company:{pfRate:12,esiRate:0,pt:0,pfWageCeiling:25000},...(db.hrms||{})};
   $('dashboardMonth').value = today.slice(0,7);
   await window.attendanceAPI.save(db);
