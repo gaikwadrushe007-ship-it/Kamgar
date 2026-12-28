@@ -197,3 +197,9 @@ test('fixed Office team members are normalized to the Office department',()=>{
  assert.ok(renderer.includes("['Bhagvan Deahmukh','Bhagwan Deshmukh']"));
  assert.ok(renderer.includes("['Laxmi Mavshi','Laxmi Mavshi']"));
 });
+
+test('Electron smoke test imports ten WhatsApp attendance lines across departments',()=>{
+ assert.ok(main.includes("Array.from({length:9}"));
+ assert.ok(main.includes("10 नवीन"));
+ assert.ok(main.includes("WhatsApp import failed for 10 employees across departments"));
+});
