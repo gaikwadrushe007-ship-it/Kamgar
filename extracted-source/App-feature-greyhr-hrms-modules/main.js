@@ -367,6 +367,14 @@ app.whenReady().then(() => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(result.filePaths[0]);
     const norm = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('en-IN').replace(/[\p{P}\p{S}\\s]+/gu,'');
+    const supervisors=SUPERVISOR_DEFS.map(supervisor=>({...supervisor}));
+    const byKey=new Map();
+    for(const supervisor of supervisors){
+      const departmentKey=canonicalDepartmentKey(supervisor.department);
+      for(const alias of [supervisor.name,...(supervisor.aliases||[])]){
+        byKey.set(norm(alias)+'|'+departmentKey,supervisor);
+      }
+    }
     const aliases={
       name:['name','employeename','nameoftheemployees','कामगाराचेनाव','कामगाराचेपूर्णनाव','नाव'],
       department:['zone','department','dept','विभाग','झोन','prabhag'],
