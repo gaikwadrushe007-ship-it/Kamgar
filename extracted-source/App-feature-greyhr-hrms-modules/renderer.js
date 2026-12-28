@@ -709,8 +709,15 @@ function applyCompanyBranding(){
  if(hasLogo){logo.src=company.logoDataUrl;logo.style.display='';}else{logo.removeAttribute('src');logo.style.display='none';}
  brand.style.display=hasName||hasLogo?'flex':'none';
 }
+function ensureBootstrapAdmin(){
+ db.hrms.users=Array.isArray(db.hrms.users)?db.hrms.users:[];
+ if(!db.hrms.users.some(user=>user.role==='Admin')){
+  db.hrms.users.push({id:'bootstrap-admin',name:'Administrator',username:'Admin',role:'Admin',passwordSalt:'04c66fc8dfc55f636b03c2cf3d6b08b3',passwordHash:'e0bf0eb1ee5a9a36dcbdb99c39ab4223464f7b0ae853b23672d6a44de844ab6e',active:true,createdAt:new Date().toISOString()});
+ }
+}
 function hrmsInit(){
  db.hrms={leaves:[],shifts:[],payroll:[],approvals:[],overtime:[],holidays:[],users:[],company:{pfRate:12,esiRate:0,pt:0,pfWageCeiling:25000},...(db.hrms||{})};
+ ensureBootstrapAdmin();
  applyCompanyBranding();
  DEPARTMENTS=[...new Set([...DEFAULT_DEPARTMENTS,...(Array.isArray(db.hrms.company.departments)?db.hrms.company.departments:[]),...(Array.isArray(db.employees)?db.employees.map(e=>e.department||''):[])].map(canonicalDepartmentName).filter(Boolean))];
  fillDepartmentSelects();
@@ -727,7 +734,6 @@ function hrmsInit(){
   const digest=async(salt,pwd)=>{const v=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pwd));return [...new Uint8Array(v)].map(n=>n.toString(16).padStart(2,'0')).join('');};
   $('hrmsLoginForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const u=db.hrms.users.find(x=>x.username.toLowerCase()===v.username.toLowerCase()&&x.active!==false);if(!u||!u.passwordHash||!u.passwordSalt||await digest(u.passwordSalt,v.password)!==u.passwordHash)return $('hrmsLoginError').textContent='Login ID किंवा Password चुकीचा आहे.';activeHrmsUser={id:u.id,name:u.name,role:u.role,employeeId:u.employeeId||null,supervisorId:u.supervisorId||null};gate.remove();applyHrmsPermissions();const allowed=HRMS_ROLE_ACCESS[u.role]||HRMS_ROLE_ACCESS.Employee;hrmsRender(allowed.tabs[0]||'self');show(allowed.views[0]||'hrms');};
  }
- if(!db.hrms.users?.length)activeHrmsUser={id:'local-admin',name:'Administrator',role:'Admin'};
  applyHrmsPermissions();
  hrmsRender('leave');
 }
