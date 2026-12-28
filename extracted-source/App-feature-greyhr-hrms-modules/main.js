@@ -586,7 +586,7 @@ app.whenReady().then(() => {
             await employeeForm.onsubmit({preventDefault(){},target:employeeForm});
           }
           if(importText&&importDate&&importButton?.onclick){
-            importText.value=[smokeName+' Absent',...stressWorkers.map(worker=>worker.name+' Present')].join('\\n');importDate.value='2026-12-29';
+            importText.value=[smokeName+' Absent',...stressWorkers.map(worker=>worker.name+' Present')].join('\n');importDate.value='2026-12-29';
             await importButton.onclick();
             if(!document.getElementById('importResult').textContent.includes('10 नवीन'))failures.push('WhatsApp import failed for 10 employees across departments');
           }else failures.push('WhatsApp import controls missing');
