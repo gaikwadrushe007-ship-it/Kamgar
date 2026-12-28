@@ -8,11 +8,15 @@ const smokeTest = process.argv.includes('--smoke-test');
 const smokeUserDataPath = path.join(app.getPath('temp'), 'kamgar-hajeri-smoke-' + process.pid);
 const smokeBackupPath = path.join(smokeUserDataPath, 'smoke-backup.json');
 const smokeExcelPath = path.join(smokeUserDataPath, 'smoke-roster.xlsx');
+const smokeExcelUpdatePath = path.join(smokeUserDataPath, 'smoke-roster-updated.xlsx');
 let smokeOpenDialogCount = 0;
 if (smokeTest) {
   app.disableHardwareAcceleration(); app.setPath('userData', smokeUserDataPath); fs.mkdirSync(smokeUserDataPath,{recursive:true});
   dialog.showSaveDialog = async () => ({canceled:false,filePath:smokeBackupPath});
-  dialog.showOpenDialog = async () => ({canceled:false,filePaths:[smokeOpenDialogCount++===0?smokeBackupPath:smokeExcelPath]});
+  dialog.showOpenDialog = async () => {
+    const call=smokeOpenDialogCount++;
+    return {canceled:false,filePaths:[call===0?smokeBackupPath:call===1?smokeExcelPath:smokeExcelUpdatePath]};
+  };
 }
 
 let database;
@@ -508,7 +512,13 @@ app.whenReady().then(() => {
           sheet.addRow(['Dipak Godse','C',0]);
           sheet.addRow(['Excel Import Worker','C',15000]);
           sheet.addRow(['Excel Import Worker','C',1000]);
-          await workbook.xlsx.writeFile(smokeExcelPath);smokeWorkbookCreated=true;
+          await workbook.xlsx.writeFile(smokeExcelPath);
+          const updatedWorkbook=new ExcelJS.Workbook();const updatedSheet=updatedWorkbook.addWorksheet('Roster');
+          updatedSheet.addRow(['Name','Department','Salary']);
+          updatedSheet.addRow(['Dipak Godse','C',0]);
+          updatedSheet.addRow(['Excel Import Worker','C',17000]);
+          updatedSheet.addRow(['Excel Import Worker','C',1000]);
+          await updatedWorkbook.xlsx.writeFile(smokeExcelUpdatePath);smokeWorkbookCreated=true;
         }
         const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs'),employeeDocumentsList:!!document.getElementById('employeeDocumentsList')})`);
         if(!ready.ready){if(attempts%10===0)console.log('Waiting for renderer readiness:',attempts);if(attempts>=60)finish(1);else setTimeout(checkSmoke,250);return;}
@@ -623,7 +633,7 @@ app.whenReady().then(() => {
             await importEmployeeButton.onclick();
             const importedState=await window.attendanceAPI.read();
             const importedWorkers=importedState.employees.filter(employee=>employee.name==='Excel Import Worker'&&employee.department==='C');
-            if(importedWorkers.length!==1||Number(importedWorkers[0]?.salary)!==16000||importedWorkers[0]?.supervisorId!=='sup-dipak-godse')failures.push('Excel import did not merge duplicate salary rows or assign the supervisor team');
+            if(importedWorkers.length!==1||Number(importedWorkers[0]?.salary)!==18000||importedWorkers[0]?.supervisorId!=='sup-dipak-godse')failures.push('Excel import did not update the existing worker, merge duplicate salary rows or assign the supervisor team');
           }
           const loginForm=document.getElementById('hrmsLoginForm');
           if(!loginForm||typeof loginForm.onsubmit!=='function')failures.push('Supervisor login form missing');
