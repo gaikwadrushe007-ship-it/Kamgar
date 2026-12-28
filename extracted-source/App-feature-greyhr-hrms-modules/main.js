@@ -524,8 +524,15 @@ app.whenReady().then(() => {
             document.getElementById('empName').value=smokeName;
             document.getElementById('empSalary').value='18000';
             document.getElementById('empDepartment').value='Office';
+            const smokeDocs=new DataTransfer();
+            smokeDocs.items.add(new File(['%PDF-1.4 smoke document'],'smoke-document.pdf',{type:'application/pdf'}));
+            document.getElementById('empDocs').files=smokeDocs.files;
             await employeeForm.onsubmit({preventDefault(){},target:employeeForm});
             if(![...document.getElementById('employeeNames').options].some(x=>x.value===smokeName))failures.push('employee registration save failed');
+            if(!document.querySelector('#employeeDocumentsList a[download="smoke-document.pdf"]'))failures.push('Employee document upload or view failed');
+            const docDelete=document.querySelector('#employeeDocumentsList [data-docdel]');
+            if(!docDelete)failures.push('Employee document remove action missing');
+            else{window.confirm=()=>true;await docDelete.onclick();if(document.querySelector('#employeeDocumentsList a[download="smoke-document.pdf"]'))failures.push('Employee document delete failed');}
           }
           const attendanceForm=document.getElementById('attendanceForm');
           if(!attendanceForm||typeof attendanceForm.onsubmit!=='function')failures.push('manual attendance submit handler missing');
