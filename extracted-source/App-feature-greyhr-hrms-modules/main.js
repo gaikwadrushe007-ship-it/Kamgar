@@ -3,11 +3,23 @@ const path = require('path');
 const fs = require('fs');
 const Database = require('better-sqlite3');
 const ExcelJS = require('exceljs');
-const { createWorker } = require('tesseract.js');
 const HRMSCore = require('./src/hrms-core');
 const smokeTest = process.argv.includes('--smoke-test');
 const smokeUserDataPath = path.join(app.getPath('temp'), 'kamgar-hajeri-smoke-' + process.pid);
-if (smokeTest) { app.disableHardwareAcceleration(); app.setPath('userData', smokeUserDataPath); fs.mkdirSync(smokeUserDataPath,{recursive:true}); }
+const smokeBackupPath = path.join(smokeUserDataPath, 'smoke-backup.json');
+const smokeExcelPath = path.join(smokeUserDataPath, 'smoke-roster.xlsx');
+const smokeExcelUpdatePath = path.join(smokeUserDataPath, 'smoke-roster-updated.xlsx');
+const smokeMonthlyExcelPath = path.join(smokeUserDataPath, 'smoke-monthly-export.xlsx');
+const smokeHrmsExcelPath = path.join(smokeUserDataPath, 'smoke-hrms-export.xlsx');
+let smokeOpenDialogCount = 0;
+if (smokeTest) {
+  app.disableHardwareAcceleration(); app.setPath('userData', smokeUserDataPath); fs.mkdirSync(smokeUserDataPath,{recursive:true});
+  dialog.showSaveDialog = async options => ({canceled:false,filePath:String(options?.title||'').includes('HRMS Excel')?smokeHrmsExcelPath:String(options?.title||'').includes('Excel अहवाल')?smokeMonthlyExcelPath:smokeBackupPath});
+  dialog.showOpenDialog = async () => {
+    const call=smokeOpenDialogCount++;
+    return {canceled:false,filePaths:[call===0?smokeBackupPath:call===1?smokeExcelPath:smokeExcelUpdatePath]};
+  };
+}
 
 let database;
 const SUPERVISOR_DEFS = [
@@ -28,7 +40,7 @@ const SUPERVISOR_DEFS = [
   {id:'sup-dayanand-kamble',name:'Dayanand Kamble',department:'H Zone'},
   {id:'sup-sandip-bhosale',name:'Sandip Bhosale',department:'H Zone'}
 ];
-const legacyJsonPath = () => path.join(app.getPath('userData'), 'attendance-data.json');
+const CLEAN_START_VERSION = 'kamgar-clean-start-2026-12-28';
 const emptyDb = () => ({ employees: [], attendance: [], lastSync: null, supervisors: [], hrms: { leaves: [], shifts: [], payroll: [], approvals: [], company: {} } });
 
 function normalizeDb(value) {
@@ -72,7 +84,7 @@ async function buildExcel(data, filePath) {
   const [year, month] = requestedMonth.split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const canonicalDepartment = value => {
-    const key = String(value || '').normalize('NFKC').trim().toLocaleLowerCase('mr-IN').replace(/[\p{P}\p{S}\\s]+/gu, '');
+    const key = String(value || '').normalize('NFKC').trim().toLocaleLowerCase('mr-IN').replace(/[\p{P}\p{S}\s]+/gu, '');
     const aliases = {
       office:'Office',officestaff:'Office',ऑफिस:'Office',ऑफिसस्टाफ:'Office',
       lonavala:'Lonavala',lonavalastaff:'Lonavala',लोणावळा:'Lonavala',लोणावळास्टाफ:'Lonavala',
@@ -224,18 +236,24 @@ app.whenReady().then(() => {
     )
   `);
 
-  // First launch after upgrade: migrate the existing JSON database without losing records.
-  const existing = database.prepare('SELECT id FROM app_state WHERE id = 1').get();
-  if (!existing) {
-    let initial = emptyDb();
-    try {
-      if (fs.existsSync(legacyJsonPath())) {
-        initial = normalizeDb(JSON.parse(fs.readFileSync(legacyJsonPath(), 'utf8')));
-      }
-    } catch (error) {
-      console.error('Legacy data migration failed:', error);
-    }
-    writeDb(initial);
+  // One-time clean-start migration: never import employee or attendance records from an older installation.
+  // The marker prevents later app updates from clearing data entered after this clean release.
+  database.exec('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  const cleanStart = database.prepare('SELECT value FROM app_meta WHERE key = ?').get('clean-start-version');
+  if (smokeTest && !cleanStart) {
+    writeDb({employees:[{id:'legacy-smoke-employee',name:'Legacy Employee'}],attendance:[{id:'legacy-smoke-attendance',name:'Legacy Employee',date:'2026-12-01',status:'Present'}]});
+  }
+  if (cleanStart?.value !== CLEAN_START_VERSION) {
+    database.prepare('DELETE FROM app_state').run();
+    database.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run('clean-start-version', CLEAN_START_VERSION);
+    writeDb(emptyDb());
+  } else if (!database.prepare('SELECT id FROM app_state WHERE id = 1').get()) {
+    writeDb(emptyDb());
+  }
+  if (smokeTest) {
+    const cleanState = readDb();
+    if (cleanState.employees.length || cleanState.attendance.length) throw new Error('Clean-start migration retained legacy employee or attendance data.');
   }
 
   // One-time safety snapshot after any legacy JSON migration and before UI data backfill.
@@ -271,16 +289,6 @@ app.whenReady().then(() => {
     const parsed = normalizeDb(JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8')));
     writeDb(parsed);
     return { canceled: false, data: parsed };
-  });
-  ipcMain.handle('aadhaar:ocr', async () => {
-    const result=await dialog.showOpenDialog({title:'आधार कार्डचा फोटो निवडा',properties:['openFile'],filters:[{name:'Images',extensions:['png','jpg','jpeg','bmp','webp']}]});
-    if(result.canceled||!result.filePaths[0])return {canceled:true};
-    let worker;
-    try {
-      worker=await createWorker('eng+mar',1,{langPath:path.join(__dirname,'ocr-data'),gzip:false,logger:()=>{}});
-      const recognized=await worker.recognize(result.filePaths[0]);
-      return {canceled:false,text:recognized.data.text||''};
-    } finally { if(worker)await worker.terminate(); }
   });
   ipcMain.handle('employees:templateExcel', async () => {
     const result = await dialog.showSaveDialog({
@@ -364,7 +372,15 @@ app.whenReady().then(() => {
     if (result.canceled || !result.filePaths[0]) return [];
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(result.filePaths[0]);
-    const norm = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('en-IN').replace(/[\p{P}\p{S}\\s]+/gu,'');
+    const norm = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('en-IN').replace(/[\p{P}\p{S}\s]+/gu,'');
+    const supervisors=SUPERVISOR_DEFS.map(supervisor=>({...supervisor}));
+    const byKey=new Map();
+    for(const supervisor of supervisors){
+      const departmentKey=canonicalDepartmentKey(supervisor.department);
+      for(const alias of [supervisor.name,...(supervisor.aliases||[])]){
+        byKey.set(norm(alias)+'|'+departmentKey,supervisor);
+      }
+    }
     const aliases={
       name:['name','employeename','nameoftheemployees','कामगाराचेनाव','कामगाराचेपूर्णनाव','नाव'],
       department:['zone','department','dept','विभाग','झोन','prabhag'],
@@ -433,7 +449,7 @@ app.whenReady().then(() => {
       const rawSalary=row.getCell(salaryCol).value;
       const salary=typeof rawSalary==='number'?rawSalary:Number(String(row.getCell(salaryCol).text||'').replace(/[^0-9.]/g,''));
       const sourceData=Object.fromEntries(sourceColumns.filter(x=>x.column>0).map(x=>[x.key,row.getCell(x.column).value instanceof Date?row.getCell(x.column).value.toISOString().slice(0,10):row.getCell(x.column).value??'']));
-      rows.push({name:supervisor?supervisor.name:name,designation:designationCol>=0?String(row.getCell(designationCol).text||'').trim():(sourceData.sourceDesignation||''),phone:phoneCol>=0?String(row.getCell(phoneCol).text||'').trim():'',dob:dobCol>=0?(row.getCell(dobCol).value instanceof Date?[row.getCell(dobCol).value.getFullYear(),String(row.getCell(dobCol).value.getMonth()+1).padStart(2,'0'),String(row.getCell(dobCol).value.getDate()).padStart(2,'0')].join('-'):String(row.getCell(dobCol).text||'').trim()):'',aadhaar:aadhaarCol>=0?String(row.getCell(aadhaarCol).text||'').replace(/\D/g,'').slice(0,12):'',address:addressCol>=0?String(row.getCell(addressCol).text||'').trim():'',department,salary:Number.isFinite(salary)?salary:0,uan:uanCol>=0?String(row.getCell(uanCol).text||'').replace(/\D/g,'').slice(0,12):String(sourceData.sourceUan||'').replace(/\D/g,'').slice(0,12),sourceData,sortOrder:r,supervisorId:supervisor?supervisor.id:(activeDepartment===department?activeSupervisor:null),isSupervisor:!!supervisor,allDays:!supervisor&&(allDaysCol>=0?['yes','true','1','होय'].includes(norm(row.getCell(allDaysCol).text)):hasDarkRowFill(row))});
+      rows.push({name:supervisor?supervisor.name:name,designation:designationCol>=0?String(row.getCell(designationCol).text||'').trim():(sourceData.sourceDesignation||''),phone:phoneCol>=0?String(row.getCell(phoneCol).text||'').trim():'',dob:dobCol>=0?(row.getCell(dobCol).value instanceof Date?[row.getCell(dobCol).value.getFullYear(),String(row.getCell(dobCol).value.getMonth()+1).padStart(2,'0'),String(row.getCell(dobCol).value.getDate()).padStart(2,'0')].join('-'):String(row.getCell(dobCol).text||'').trim()):'',aadhaar:aadhaarCol>=0?String(row.getCell(aadhaarCol).text||'').replace(/\D/g,'').slice(0,12):'',address:addressCol>=0?String(row.getCell(addressCol).text||'').trim():'',department,salary:Number.isFinite(salary)?salary:0,uan:uanCol>=0?String(row.getCell(uanCol).text||'').replace(/\D/g,'').slice(0,12):String(sourceData.sourceUan||'').replace(/\D/g,'').slice(0,12),sourceData,sortOrder:r,supervisorId:supervisor?supervisor.id:(activeDepartment===canonicalDepartmentKey(department)?activeSupervisor:null),isSupervisor:!!supervisor,allDays:!supervisor&&(allDaysCol>=0?['yes','true','1','होय'].includes(norm(row.getCell(allDaysCol).text)):hasDarkRowFill(row))});
     }
     const latest=new Map();
     for(const row of rows){
@@ -462,8 +478,8 @@ app.whenReady().then(() => {
     const employees=new Map(safe.employees.map(e=>[e.id,e]));
     const employeeSheet=workbook.addWorksheet('Employees');employeeSheet.addRow(['Employee','Designation','Department','Phone','Date of Birth','Aadhaar','UAN','Monthly Salary','All Days']);for(const e of safe.employees)employeeSheet.addRow([e.name||'',e.designation||'',e.department||'',e.phone||'',e.dob||'',e.aadhaar||'',e.uan||'',e.salary||0,e.allDays?'Yes':'No']);
     const payroll=workbook.addWorksheet('Payroll');
-    payroll.addRow(['Employee','Department','Month','Gross','OT Hours','OT Pay','PF Wage','PF','ESI','PT','Old Advance','New Advance','Advance Cut','Remaining Advance','Other','Net Pay']);
-    for(const x of (safe.hrms?.payroll||[])){const e=employees.get(x.employeeId)||{};payroll.addRow([e.name||'',e.department||'',x.month,x.gross,x.overtimeHours,x.overtimePay,x.pfWage??x.gross,x.pf,x.esi,x.pt,x.oldAdvance,x.advance,x.advanceCut,x.remainingAdvance,x.other,x.net]);}
+    payroll.addRow(['Employee','Department','Month','Month Days','Paid Days','Days Cut','Gross','OT Hours','OT Pay','PF Wage','PF','ESI','PT','Old Advance','New Advance','Advance Cut','Remaining Advance','Other','Net Pay']);
+    for(const x of (safe.hrms?.payroll||[])){const e=employees.get(x.employeeId)||{};payroll.addRow([e.name||'',e.department||'',x.month,x.monthDays,x.paidDays,Math.max(0,Number(x.monthDays||0)-Number(x.paidDays||0)),x.gross,x.overtimeHours,x.overtimePay,x.pfWage??x.gross,x.pf,x.esi,x.pt,x.oldAdvance,x.advance,x.advanceCut,x.remainingAdvance,x.other,x.net]);}
     const leaves=workbook.addWorksheet('Leave');leaves.addRow(['Employee','Department','Type','From','To','Days','Reason','Status']);for(const x of (safe.hrms?.leaves||[])){const e=employees.get(x.employeeId)||{};leaves.addRow([e.name||'',e.department||'',x.type,x.from,x.to,x.days,x.reason,x.status]);}
     const shifts=workbook.addWorksheet('Shifts');shifts.addRow(['Employee','Department','Shift','Date','Start','End']);for(const x of (safe.hrms?.shifts||[])){const e=employees.get(x.employeeId)||{};shifts.addRow([e.name||'',e.department||'',x.name,x.date,x.start,x.end]);}
     const overtime=workbook.addWorksheet('Overtime');overtime.addRow(['Employee','Department','Date','Hours','Status']);for(const x of (safe.hrms?.overtime||[])){const e=employees.get(x.employeeId)||{};overtime.addRow([e.name||'',e.department||'',x.date,x.hours,x.status]);}
@@ -486,19 +502,76 @@ app.whenReady().then(() => {
   });
   const mainWindow=createWindow();
   if(smokeTest){
-    let attempts=0,smokeFinished=false,hardTimeout;
+    mainWindow.webContents.on('console-message',(...args)=>{
+      const details=args.length>1?args[1]:args[0];
+      const payload=details&&typeof details==='object'
+        ? {level:details.level,message:details.message,lineNumber:details.lineNumber,sourceId:details.sourceId}
+        : {legacyLevel:args[1],message:args[2],lineNumber:args[3],sourceId:args[4]};
+      console.error('Renderer console event:',JSON.stringify(payload));
+    });
+    mainWindow.webContents.on('preload-error',(_event,preloadPath,error)=>console.error('Electron preload error:',preloadPath,error?.stack||error));
+    mainWindow.webContents.on('did-fail-load',(_event,errorCode,errorDescription,validatedURL)=>console.error('Renderer load error:',errorCode,errorDescription,validatedURL));
+    mainWindow.webContents.on('render-process-gone',(_event,details)=>console.error('Renderer process gone:',JSON.stringify(details)));
+    mainWindow.webContents.on('unresponsive',()=>console.error('Renderer became unresponsive during smoke test'));
+    let attempts=0,smokeFinished=false,hardTimeout,smokeWorkbookCreated=false;
     const finish=(code)=>{if(smokeFinished)return;smokeFinished=true;if(hardTimeout)clearTimeout(hardTimeout);try{if(database){database.close();database=null;}}catch{}try{fs.rmSync(smokeUserDataPath,{recursive:true,force:true});}catch{}app.exit(code);};
     hardTimeout=setTimeout(()=>{console.error('HRMS smoke test timed out');finish(1);},30000);
     const checkSmoke=async()=>{
       attempts++;
       try{
-        const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs')})`);
+        if(!smokeWorkbookCreated){
+          const workbook=new ExcelJS.Workbook();const sheet=workbook.addWorksheet('Roster');
+          sheet.addRow(['Name','Department','Salary']);
+          sheet.addRow(['Dipak Godse','C',0]);
+          sheet.addRow(['Excel Import Worker','C',15000]);
+          sheet.addRow(['Excel Import Worker','C',1000]);
+          sheet.addRow(['Bhagvan Deahmukh','Farn H',12000]);
+          sheet.addRow(['Sunil Kuchekar','Office',15000]);
+          sheet.addRow(['Rushikesh Gaikwad','Farn H',13000]);
+          sheet.addRow(['Ankush Shinde','Farn H',14000]);
+          sheet.addRow(['Mavshi','Farn H',10000]);
+          sheet.addRow(['Laxmi Mavshi','Cleaning',10000]);
+          sheet.addRow(['Vaibhav Ambhore','C',10000]);
+          sheet.addRow(['Ajay More','F',11000]);
+          sheet.addRow(['Rohan Gevande','G',12000]);
+          sheet.addRow(['Aadesh Chitnis','H',0]);
+          sheet.addRow(['Aadesh Chitnis','H',0]);
+          sheet.addRow(['Namdev Waghmare','F',0]);
+          sheet.addRow(['Raju Jadhav','F',10000]);
+          await workbook.xlsx.writeFile(smokeExcelPath);
+          const updatedWorkbook=new ExcelJS.Workbook();const updatedSheet=updatedWorkbook.addWorksheet('Roster');
+          updatedSheet.addRow(['Name','Department','Salary']);
+          updatedSheet.addRow(['Dipak Godse','C',0]);
+          updatedSheet.addRow(['Excel Import Worker','C',17000]);
+          updatedSheet.addRow(['Excel Import Worker','C',1000]);
+          updatedSheet.addRow(['Bhagvan Deahmukh','Farn H',12000]);
+          updatedSheet.addRow(['Sunil Kuchekar','Office',15000]);
+          updatedSheet.addRow(['Rushikesh Gaikwad','Farn H',13000]);
+          updatedSheet.addRow(['Ankush Shinde','Farn H',14000]);
+          updatedSheet.addRow(['Mavshi','Farn H',10000]);
+          updatedSheet.addRow(['Laxmi Mavshi','Cleaning',10000]);
+          updatedSheet.addRow(['Vaibhav Ambhore','C',10000]);
+          updatedSheet.addRow(['Ajay More','F',11000]);
+          updatedSheet.addRow(['Rohan Gevande','G',12000]);
+          updatedSheet.addRow(['Aadesh Chitnis','H',0]);
+          updatedSheet.addRow(['Aadesh Chitnis','H',0]);
+          updatedSheet.addRow(['Namdev Waghmare','F',0]);
+          updatedSheet.addRow(['Raju Jadhav','F',10000]);
+          await updatedWorkbook.xlsx.writeFile(smokeExcelUpdatePath);smokeWorkbookCreated=true;
+        }
+        const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs'),employeeDocumentsList:!!document.getElementById('employeeDocumentsList')})`);
         if(!ready.ready){if(attempts%10===0)console.log('Waiting for renderer readiness:',attempts);if(attempts>=60)finish(1);else setTimeout(checkSmoke,250);return;}
-        const result=await mainWindow.webContents.executeJavaScript(`(()=>{
-          const failures=[];
+        const result=await mainWindow.webContents.executeJavaScript(`(async()=>{
+          const failures=[];window.alert=()=>{};try{
           if(!window.HRMSCore)failures.push('HRMS core missing');
           if(!document.getElementById('dashboardSearch'))failures.push('dashboard search missing');
+          const payrollEntry=document.querySelector('.sidebar .nav[data-view="hrms"][data-hr-tab="payroll"]');
+          if(!payrollEntry)failures.push('HRMS payroll entry missing');
+          else payrollEntry.click();
+          if(document.getElementById('hrmsLoginGate'))failures.push('Admin login gate should be removed');
+          if(!document.getElementById('hrms')||document.getElementById('hrms').classList.contains('hidden'))failures.push('HRMS did not open directly without login');
           if(!document.getElementById('empDocs'))failures.push('employee document upload missing');
+          if(!document.getElementById('employeeDocumentsList'))failures.push('employee documents management section missing');
           const navChecks=[['dashboard',''],['employees',''],['attendance',''],['import',''],['hrms','payroll'],['hrms','settings']];
           for(const [view,tab] of navChecks){
             const selector='.sidebar .nav[data-view="'+view+'"]'+(tab?'[data-hr-tab="'+tab+'"]':'');
@@ -509,21 +582,333 @@ app.whenReady().then(() => {
             if(!target||target.classList.contains('hidden'))failures.push('navigation click failed: '+view+(tab?'/'+tab:''));
             if(!button.classList.contains('active'))failures.push('navigation active state failed: '+view+(tab?'/'+tab:''));
           }
-          const checks=[['payroll',['hrForm','payEmployee','hrExcel','hrCsv']],['leave',['hrForm','leavePolicyForm']],['shift',['hrForm']],['approval',['hrContent']],['reports',['hrReportCsv','hrReportPrint']],['time',['otForm','holidayForm']],['settings',['hrForm','deptForm','userForm']],['self',['pinForm','portalLogin']]];
+          const checks=[['payroll',['hrForm','payEmployee','hrExcel','hrCsv','hrEcrPrint']],['leave',['hrForm','leavePolicyForm']],['shift',['hrForm']],['approval',['hrContent']],['reports',['hrReportCsv','hrReportPrint']],['time',['otForm','holidayForm']],['settings',['hrForm','deptForm','userForm']],['self',['pinForm','portalLogin']]];
           for(const [tab,ids] of checks){window.hrmsRender(tab);for(const id of ids)if(!document.getElementById(id))failures.push(tab+': '+id+' missing');}
           const parsed=window.HRMSCore.parseAttendanceLine('Rohidas Pawar Present');
           if(parsed.error||parsed.name!=='Rohidas Pawar'||parsed.status!=='Present')failures.push('WhatsApp attendance parser failed');
           const headerDates=window.HRMSCore.groupAttendanceLinesByDate(['Date: 20/12/2026','Rohidas Pawar Present','Date: 21/12/2026','Sunil Kuchekar P'],'2026-12-01');
           const footerDates=window.HRMSCore.groupAttendanceLinesByDate(['Rohidas Pawar Present','Date: 20/12/2026','Sunil Kuchekar P','Date: 21/12/2026'],'2026-12-01');
           if(headerDates.map(x=>x.date).join(',')!=='2026-12-20,2026-12-21'||footerDates.map(x=>x.date).join(',')!=='2026-12-20,2026-12-21')failures.push('WhatsApp date placement failed');
-          const ocr=window.HRMSCore.parseAadhaarOcrText('नाव: रमेश पवार\\nMobile: 9876543210\\nDOB: 12/05/1995\\nAddress: S/O गणेश पवार\\nघर नं १२, पुणे\\nमहाराष्ट्र 411001\\nAadhaar: 2345 6789 0123');
-          if(ocr.name!=='रमेश पवार'||ocr.aadhaar!=='234567890123'||ocr.mobile!=='9876543210'||ocr.dob!=='1995-05-12'||!ocr.address.includes('पुणे'))failures.push('Aadhaar OCR field parsing failed');
           const payroll=window.HRMSCore.calculatePayroll({employeeId:'smoke',month:'2026-12',monthDays:31,paidDays:15,gross:31000,pfWage:15000,pfRate:12,esiRate:0,pt:200,oldAdvance:100,advance:0,advanceCut:50,other:0,overtimeHours:0,overtimePay:0});
           if(payroll.error||payroll.value.pf!==870.97)failures.push('Payroll calculation failed');
           if(window.HRMSCore.previousAdvanceBalance([{employeeId:'smoke',month:'2026-11',remainingAdvance:900},{employeeId:'smoke',month:'2026-12',remainingAdvance:300}],'smoke','2027-01')!==300)failures.push('December payroll start-date rule failed');
           if(!window.HRMSCore.hasLeaveOverlap([{employeeId:'smoke',from:'2026-12-10',to:'2026-12-12',status:'Pending'}],{employeeId:'smoke',from:'2026-12-12',to:'2026-12-13'}))failures.push('Leave overlap validation failed');
+          const smokeName='Smoke Test Employee';
+          const employeeForm=document.getElementById('employeeForm');
+          if(!employeeForm||typeof employeeForm.onsubmit!=='function')failures.push('employee registration submit handler missing');
+          else{
+            document.getElementById('empName').value=smokeName;
+            document.getElementById('empSalary').value='18000';
+            document.getElementById('empDepartment').value='Office';
+            const smokeDocs=new DataTransfer();
+            smokeDocs.items.add(new File(['%PDF-1.4 smoke document'],'smoke-document.pdf',{type:'application/pdf'}));
+            document.getElementById('empDocs').files=smokeDocs.files;
+            await employeeForm.onsubmit({preventDefault(){},target:employeeForm});
+            if(![...document.getElementById('employeeNames').options].some(x=>x.value===smokeName))failures.push('employee registration save failed');
+            if(!document.querySelector('#employeeDocumentsList a[download="smoke-document.pdf"]'))failures.push('Employee document upload or view failed');
+            const docDelete=document.querySelector('#employeeDocumentsList [data-docdel]');
+            if(!docDelete)failures.push('Employee document remove action missing');
+            else{window.confirm=()=>true;await docDelete.onclick();if(document.querySelector('#employeeDocumentsList a[download="smoke-document.pdf"]'))failures.push('Employee document delete failed');}
+          }
+          const attendanceForm=document.getElementById('attendanceForm');
+          if(!attendanceForm||typeof attendanceForm.onsubmit!=='function')failures.push('manual attendance submit handler missing');
+          else{
+            document.getElementById('attName').value=smokeName;
+            document.getElementById('attDate').value='2026-12-28';
+            document.getElementById('attDepartment').value='Office';
+            document.getElementById('attStatus').value='Present';
+            await attendanceForm.onsubmit({preventDefault(){},target:attendanceForm});
+            if(!document.getElementById('attendanceList').textContent.includes(smokeName))failures.push('manual attendance save failed');
+          }
+          const importText=document.getElementById('waText'),importDate=document.getElementById('importDate'),importButton=document.getElementById('parseWhatsApp');
+          const stressWorkers=Array.from({length:9},(_,index)=>({name:'Stress Worker '+(index+1),department:['C','D','F','G','H','Lonavala','Office','C','D'][index]}));
+          for(const worker of stressWorkers){
+            document.getElementById('empName').value=worker.name;
+            document.getElementById('empSalary').value='10000';
+            document.getElementById('empDepartment').value=worker.department;
+            await employeeForm.onsubmit({preventDefault(){},target:employeeForm});
+          }
+          if(importText&&importDate&&importButton?.onclick){
+            importText.value=[smokeName+' Absent',...stressWorkers.map(worker=>worker.name+' Present')].join('\\n');importDate.value='2026-12-29';
+            await importButton.onclick();
+            if(!document.getElementById('importResult').textContent.includes('10 नवीन'))failures.push('WhatsApp import failed for 10 employees across departments');
+            importText.value=smokeName+' Present';await importButton.onclick();
+            const attendanceAfterUpdate=await window.attendanceAPI.read();
+            const updatedAttendance=attendanceAfterUpdate.attendance.filter(record=>record.name===smokeName&&record.date==='2026-12-29');
+            if(!document.getElementById('importResult').textContent.includes('1 आधीच्या नोंदी अद्ययावत')||updatedAttendance.length!==1||updatedAttendance[0].status!=='Present')failures.push('WhatsApp re-import did not update existing attendance without duplication');
+            document.getElementById('filterDate').value='';
+            document.getElementById('dashboardMonth').value='2026-12';
+            document.getElementById('filterDate').dispatchEvent(new Event('change'));
+            const editAttendanceRow=[...document.querySelectorAll('#attendanceList tbody tr')].find(tr=>tr.cells[1]?.textContent.trim()==='Stress Worker 2');
+            const editAttendanceButton=editAttendanceRow?.querySelector('[data-edit]');
+            if(!editAttendanceButton)failures.push('Attendance edit action missing');
+            else{
+              const promptAnswers=['Stress Worker 2','2026-12-29','HD'];window.prompt=()=>promptAnswers.shift();
+              await editAttendanceButton.onclick();
+              const editedAttendance=(await window.attendanceAPI.read()).attendance.find(record=>record.name==='Stress Worker 2'&&record.date==='2026-12-29');
+              if(editedAttendance?.status!=='Half Day')failures.push('Attendance edit action failed');
+            }
+            const deleteAttendanceRow=[...document.querySelectorAll('#attendanceList tbody tr')].find(tr=>tr.cells[1]?.textContent.trim()==='Stress Worker 1');
+            const deleteAttendanceButton=deleteAttendanceRow?.querySelector('[data-attdel]');
+            if(!deleteAttendanceButton)failures.push('Attendance delete action missing');
+            else{await deleteAttendanceButton.onclick();if((await window.attendanceAPI.read()).attendance.some(record=>record.name==='Stress Worker 1'&&record.date==='2026-12-29'))failures.push('Attendance delete action failed');}
+            document.getElementById('employeeListDepartment').value='C';
+            document.getElementById('employeeListDepartment').dispatchEvent(new Event('change'));
+            const deleteEmployeeRow=[...document.querySelectorAll('#employeeList tbody tr')].find(tr=>tr.cells[0]?.textContent.trim()==='Stress Worker 1');
+            const deleteEmployeeButton=deleteEmployeeRow?.querySelector('[data-del]');
+            if(!deleteEmployeeButton)failures.push('Employee delete action missing');
+            else{await deleteEmployeeButton.onclick();if((await window.attendanceAPI.read()).employees.some(employee=>employee.name==='Stress Worker 1'))failures.push('Employee delete action failed');}
+          }else failures.push('WhatsApp import controls missing');
+          // Exercise a real Supervisor account, cross-department team assignment and dashboard isolation.
+          const employeeListDepartment=document.getElementById('employeeListDepartment');
+          const assignEmployee=async(name,department,supervisorId)=>{
+            employeeListDepartment.value=department;employeeListDepartment.dispatchEvent(new Event('change'));
+            const row=[...document.querySelectorAll('#employeeList tbody tr')].find(tr=>tr.cells[0]?.textContent.trim()===name);
+            const selector=row?.querySelector('[data-empsup]');
+            if(!selector){failures.push('Supervisor assignment control missing for '+name);return;}
+            selector.value=supervisorId;await selector.onchange();
+          };
+          await assignEmployee(smokeName,'Office','sup-jagdish-pagare');
+          const smokeEmployeeRow=[...document.querySelectorAll('#employeeList tbody tr')].find(tr=>tr.cells[0]?.textContent.trim()===smokeName);
+          const editEmployeeButton=smokeEmployeeRow?.querySelector('[data-empedit]');
+          if(!editEmployeeButton)failures.push('Employee edit action missing');
+          else{
+            editEmployeeButton.click();
+            const editForm=document.getElementById('employeeEditForm');
+            document.getElementById('editEmployeeSalary').value='19000';
+            document.getElementById('editEmployeePhone').value='9876543210';
+            document.getElementById('editEmployeeAddress').value='Pune';
+            await editForm.onsubmit({preventDefault(){},target:editForm});
+            const edited=(await window.attendanceAPI.read()).employees.filter(employee=>employee.name===smokeName);
+            if(edited.length!==1||Number(edited[0]?.salary)!==19000||edited[0]?.phone!=='9876543210')failures.push('Employee edit did not update the existing record');
+          }
+          document.getElementById('empName').value='Other Team Employee';
+          document.getElementById('empSalary').value='17000';
+          document.getElementById('empDepartment').value='C';
+          await employeeForm.onsubmit({preventDefault(){},target:employeeForm});
+          await assignEmployee('Other Team Employee','C','sup-dipak-godse');
+          const addAttendance=async(name,department,date)=>{
+            document.getElementById('attName').value=name;
+            document.getElementById('attDate').value=date;
+            document.getElementById('attDepartment').value=department;
+            document.getElementById('attStatus').value='Present';
+            await attendanceForm.onsubmit({preventDefault(){},target:attendanceForm});
+          };
+          await addAttendance(smokeName,'Office','2026-12-30');
+          await addAttendance('Other Team Employee','C','2026-12-31');
+          document.getElementById('attName').value=smokeName;
+          document.getElementById('attDate').value='2026-12-30';
+          document.getElementById('attDepartment').value='Office';
+          document.getElementById('attStatus').value='Absent';
+          await document.getElementById('attendanceForm').onsubmit({preventDefault(){},target:document.getElementById('attendanceForm')});
+          const manualUpdate=(await window.attendanceAPI.read()).attendance.filter(record=>record.name===smokeName&&record.date==='2026-12-30');
+          if(manualUpdate.length!==1||manualUpdate[0].status!=='Absent')failures.push('Manual attendance update created a duplicate or failed to update status');
+          window.hrmsRender('settings');
+          const supervisorForm=document.getElementById('userForm');
+          if(!supervisorForm||typeof supervisorForm.onsubmit!=='function')failures.push('Supervisor account form missing');
+          else{
+            supervisorForm.elements.namedItem('name').value='Supervisor Smoke';
+            supervisorForm.elements.namedItem('username').value='supervisor-smoke';
+            supervisorForm.elements.namedItem('role').value='Supervisor';
+            supervisorForm.elements.namedItem('supervisorId').value='sup-jagdish-pagare';
+            supervisorForm.elements.namedItem('password').value='smoke-only-password-123';
+            await supervisorForm.onsubmit({preventDefault(){},target:supervisorForm});
+          }
+          const exportEmployees=[
+            {id:'export-all-days',name:'All Days Smoke',department:'C',salary:12000,allDays:true,sortOrder:1},
+            {id:'export-normal',name:'Normal Smoke',department:'C',salary:10000,allDays:false,sortOrder:2}
+          ];
+          const exportAttendance=[{id:'export-att',name:'Normal Smoke',department:'C',date:'2026-12-01',status:'Present'}];
+          const monthlyExport=await window.attendanceAPI.exportExcel({employees:exportEmployees,attendance:exportAttendance,reportMonth:'2026-12'});
+          if(monthlyExport.canceled)failures.push('Monthly Excel export was cancelled unexpectedly');
+          else{
+            const filtered=await window.attendanceAPI.exportExcel({employees:exportEmployees,attendance:exportAttendance,reportMonth:'2026-12',departmentFilter:'C'});
+            if(filtered.canceled)failures.push('Department-filtered monthly Excel export failed');
+          }
+          const hrmsExport=await window.attendanceAPI.exportHrmsExcel({
+            employees:[{id:'hrms-export-e',name:'HRMS Export Smoke',department:'C',salary:18000}],
+            attendance:[{date:'2026-12-28',name:'HRMS Export Smoke',department:'C',status:'Present'}],
+            hrms:{payroll:[{employeeId:'hrms-export-e',month:'2026-12',monthDays:31,paidDays:26,gross:15000,pfWage:13000,pf:1560,pt:200,advanceCut:500,remainingAdvance:1000,net:12740}],company:{name:'Export Smoke Co'},leaves:[],shifts:[],overtime:[],approvals:[],holidays:[]}
+          });
+          if(hrmsExport.canceled)failures.push('HRMS Excel export was cancelled unexpectedly');
+          else{}
+          const beforeRestore=await window.attendanceAPI.read();
+          const backupResult=await window.attendanceAPI.backup();
+          if(backupResult.canceled)failures.push('Database backup failed');
+          else{
+            await window.attendanceAPI.save({...beforeRestore,employees:[],attendance:[]});
+            const restoreResult=await window.attendanceAPI.restore();
+            if(restoreResult.canceled||restoreResult.data.employees.length!==beforeRestore.employees.length||!restoreResult.data.hrms.users.some(user=>user.username==='supervisor-smoke'))failures.push('Database restore failed to recover employee or user data');
+          }
+          const importEmployeeButton=document.getElementById('importEmployeeExcel');
+          if(!importEmployeeButton?.onclick)failures.push('Employee Excel import action missing');
+          else{
+            await importEmployeeButton.onclick();
+            await importEmployeeButton.onclick();
+            const importedState=await window.attendanceAPI.read();
+            const importedWorkers=importedState.employees.filter(employee=>employee.name==='Excel Import Worker'&&employee.department==='C');
+            if(importedWorkers.length!==1||Number(importedWorkers[0]?.salary)!==18000||importedWorkers[0]?.supervisorId!=='sup-dipak-godse')failures.push('Excel import mismatch: '+JSON.stringify({workers:importedWorkers,matchingName:importedState.employees.filter(employee=>employee.name==='Excel Import Worker'),supervisors:importedState.supervisors?.map(x=>({id:x.id,name:x.name,department:x.department}))}));
+            const officeCorrections=['Bhagwan Deshmukh','Sunil Kuchekar','Rishikesh Gaikwad','Ankush Shinde','Mavshi','Laxmi Mavshi'];
+            if(officeCorrections.some(name=>!importedState.employees.some(employee=>employee.name===name&&employee.department==='Office')))failures.push('Fixed Office team department corrections failed during Excel import');
+            const dipakSecondTeam=['Vaibhav Ambhore','Ajay More','Rohan Gevande'];
+            if(dipakSecondTeam.some(name=>!importedState.employees.some(employee=>employee.name===name&&employee.supervisorId==='sup-dipak-shendge')))failures.push('Dipak Shendge second team mapping failed');
+            if(importedState.employees.filter(employee=>employee.name==='Aadesh Chitnis').length!==1)failures.push('Duplicate Aadesh Chitnis employee rows were not merged');
+            if(importedState.employees.some(employee=>employee.name==='Raju Jadhav'&&employee.supervisorId==='sup-namdev-waghmare'))failures.push('Raju Jadhav remained assigned to Namdev Waghmare');
+          }
+          window.hrmsRender('payroll');
+          const payrollForm=document.getElementById('hrForm'),payrollState=await window.attendanceAPI.read();
+          const payrollEmployee=payrollState.employees.find(employee=>employee.name===smokeName);
+          if(!payrollForm||!payrollEmployee)failures.push('Payroll form or smoke employee missing');
+          else{
+            payrollForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            payrollForm.elements.namedItem('month').value='2026-12';
+            payrollForm.elements.namedItem('monthDays').value='31';
+            payrollForm.elements.namedItem('paidDays').value='15';
+            payrollForm.elements.namedItem('gross').value='31000';
+            payrollForm.elements.namedItem('basicDa').value='0';
+            payrollForm.elements.namedItem('pfAllowances').value='0';
+            payrollForm.elements.namedItem('pfWage').value='15000';
+            payrollForm.elements.namedItem('pfRate').value='12';
+            payrollForm.elements.namedItem('esiRate').value='0';
+            payrollForm.elements.namedItem('pt').value='200';
+            payrollForm.elements.namedItem('oldAdvance').value='100';
+            payrollForm.elements.namedItem('advance').value='0';
+            payrollForm.elements.namedItem('advanceCut').value='50';
+            payrollForm.elements.namedItem('other').value='0';
+            await payrollForm.onsubmit({preventDefault(){},target:payrollForm});
+            const savedPayroll=(await window.attendanceAPI.read()).hrms.payroll.find(item=>item.employeeId===payrollEmployee.id&&item.month==='2026-12');
+            if(!savedPayroll||savedPayroll.pf!==870.97||savedPayroll.remainingAdvance!==50||savedPayroll.paidDays!==15)failures.push('Payroll save, PF, days cut or advance balance calculation failed');
+          }
+          window.hrmsRender('leave');
+          const leaveForm=document.getElementById('hrForm');
+          if(!leaveForm)failures.push('Leave form missing');
+          else{
+            leaveForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            leaveForm.elements.namedItem('type').value='Casual Leave';
+            leaveForm.elements.namedItem('from').value='2026-12-30';
+            leaveForm.elements.namedItem('to').value='2026-12-30';
+            leaveForm.elements.namedItem('reason').value='Smoke leave test';
+            await leaveForm.onsubmit({preventDefault(){},target:leaveForm});
+            const leavePolicyForm=document.getElementById('leavePolicyForm');
+            if(leavePolicyForm){leavePolicyForm.elements.namedItem('Casual Leave').value='15';await leavePolicyForm.onsubmit({preventDefault(){},target:leavePolicyForm});}
+            const leaveState=(await window.attendanceAPI.read()).hrms;
+            if(leaveState.leaves.length!==1||leaveState.company.leavePolicy['Casual Leave']!==15)failures.push('Leave request or leave policy save failed');
+            leaveForm.elements.namedItem('from').value='2026-12-30';
+            leaveForm.elements.namedItem('to').value='2026-12-30';
+            await leaveForm.onsubmit({preventDefault(){},target:leaveForm});
+            if((await window.attendanceAPI.read()).hrms.leaves.length!==1)failures.push('Overlapping leave request was not blocked');
+          }
+          window.hrmsRender('shift');
+          const shiftForm=document.getElementById('hrForm');
+          if(!shiftForm)failures.push('Shift form missing');
+          else{
+            shiftForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            shiftForm.elements.namedItem('name').value='Day';
+            shiftForm.elements.namedItem('date').value='2026-12-31';
+            shiftForm.elements.namedItem('start').value='09:00';
+            shiftForm.elements.namedItem('end').value='17:00';
+            await shiftForm.onsubmit({preventDefault(){},target:shiftForm});
+            shiftForm.elements.namedItem('start').value='16:00';
+            shiftForm.elements.namedItem('end').value='20:00';
+            await shiftForm.onsubmit({preventDefault(){},target:shiftForm});
+            if((await window.attendanceAPI.read()).hrms.shifts.length!==1)failures.push('Overlapping shift was not blocked');
+            const editShiftButton=document.querySelector('[data-edit-shift]');
+            if(!editShiftButton)failures.push('Shift edit action missing');
+            else{
+              editShiftButton.click();
+              const currentShiftForm=document.getElementById('hrForm');
+              currentShiftForm.elements.namedItem('name').value='Night';
+              currentShiftForm.elements.namedItem('start').value='10:00';
+              currentShiftForm.elements.namedItem('end').value='18:00';
+              await currentShiftForm.onsubmit({preventDefault(){},target:currentShiftForm});
+              const deleteShiftButton=document.querySelector('[data-delete-shift]');
+              if(!deleteShiftButton)failures.push('Shift delete action missing');
+              else{await deleteShiftButton.onclick();if((await window.attendanceAPI.read()).hrms.shifts.length!==0)failures.push('Shift edit or delete failed');}
+            }
+          }
+          window.hrmsRender('time');
+          const overtimeForm=document.getElementById('otForm'),holidayForm=document.getElementById('holidayForm');
+          if(!overtimeForm||!holidayForm)failures.push('Overtime or holiday form missing');
+          else{
+            overtimeForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            overtimeForm.elements.namedItem('date').value='2026-12-31';
+            overtimeForm.elements.namedItem('hours').value='2';
+            await overtimeForm.onsubmit({preventDefault(){},target:overtimeForm});
+            await overtimeForm.onsubmit({preventDefault(){},target:overtimeForm});
+            holidayForm.elements.namedItem('name').value='Smoke Holiday';
+            holidayForm.elements.namedItem('date').value='2027-01-01';
+            holidayForm.elements.namedItem('type').value='Company Holiday';
+            await holidayForm.onsubmit({preventDefault(){},target:holidayForm});
+            await holidayForm.onsubmit({preventDefault(){},target:holidayForm});
+            const timeState=(await window.attendanceAPI.read()).hrms;
+            if(timeState.overtime.length!==1||timeState.holidays.length!==1)failures.push('Overtime or holiday duplicate validation failed');
+          }
+          window.hrmsRender('approval');
+          const approvalControls=[...document.querySelectorAll('[data-astatus]')];
+          if(approvalControls.length<2)failures.push('Leave and overtime approval controls missing');
+          else{
+            for(const control of approvalControls){control.value='Approved';if(typeof control.onchange==='function')await control.onchange();}
+            const approvalState=(await window.attendanceAPI.read()).hrms;
+            if(approvalState.leaves[0]?.status!=='Approved'||approvalState.overtime[0]?.status!=='Approved')failures.push('Leave or overtime approval did not update its source record');
+          }
+          window.hrmsRender('self');
+          const pinForm=document.getElementById('pinForm');
+          if(!pinForm)failures.push('Employee self-service PIN form missing');
+          else{
+            pinForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            pinForm.elements.namedItem('pin').value='1234';
+            await pinForm.onsubmit({preventDefault(){},target:pinForm});
+            const portalLogin=document.getElementById('portalLogin');
+            portalLogin.elements.namedItem('employeeId').value=payrollEmployee.id;
+            portalLogin.elements.namedItem('pin').value='1234';
+            await portalLogin.onsubmit({preventDefault(){},target:portalLogin});
+            if(!document.getElementById('portalResult').textContent.includes(smokeName))failures.push('Employee self-service PIN login failed');
+          }
+          window.hrmsRender('settings');
+          const companyForm=document.getElementById('hrForm');
+          if(!companyForm)failures.push('Company profile form missing');
+          else{
+            companyForm.elements.namedItem('name').value='Smoke Test Company';
+            companyForm.elements.namedItem('address').value='Pune';
+            companyForm.elements.namedItem('email').value='smoke@example.invalid';
+            companyForm.elements.namedItem('phone').value='9000000000';
+            companyForm.elements.namedItem('gstin').value='TESTGST';
+            companyForm.elements.namedItem('financialYear').value='2026-27';
+            companyForm.elements.namedItem('pfRate').value='12';
+            companyForm.elements.namedItem('esiRate').value='0';
+            companyForm.elements.namedItem('pt').value='200';
+            companyForm.elements.namedItem('monthlyHours').value='208';
+            companyForm.elements.namedItem('overtimeMultiplier').value='1.5';
+            await companyForm.onsubmit({preventDefault(){},target:companyForm});
+            if((await window.attendanceAPI.read()).hrms.company.name!=='Smoke Test Company')failures.push('Company profile save failed');
+          }
+          // Supervisor App login is a separate, not-yet-built deliverable.
+          // Keep the current Kamgar Hajeri smoke test focused on the main app.
+
+          }catch(error){failures.push('uncaught smoke exception: '+(error?.stack||error));}
           return {failures};
         })()`);
+        try{
+          if(!fs.existsSync(smokeMonthlyExcelPath))result.failures.push('Monthly Excel export file missing');
+          else{
+            const monthlyBook=new ExcelJS.Workbook();await monthlyBook.xlsx.readFile(smokeMonthlyExcelPath);
+            const departmentSheet=monthlyBook.getWorksheet('विभागनिहाय हजेरी'),completeSheet=monthlyBook.getWorksheet('संपूर्ण हजेरी');
+            if(monthlyBook.worksheets.length!==2||!departmentSheet||!completeSheet)result.failures.push('Monthly Excel export sheet structure failed');
+            if(departmentSheet&&departmentSheet.getRow(1).cellCount!==34)result.failures.push('Monthly Excel export did not create 31 day columns plus department, name and total');
+            const allDaysRow=departmentSheet&&departmentSheet.getRows(2,departmentSheet.rowCount-1).find(row=>row.getCell(2).value==='All Days Smoke');
+            if(!allDaysRow||Array.from({length:31},(_,i)=>allDaysRow.getCell(i+3).value).some(value=>value!=='P')||allDaysRow.getCell(34).value!==31)result.failures.push('All-days employee was not counted for all 31 days');
+            if(!allDaysRow?.getCell(8).fill||allDaysRow.getCell(8).fill.type!=='pattern')result.failures.push('Sunday highlighting missing from monthly Excel export');
+          }
+          if(!fs.existsSync(smokeHrmsExcelPath))result.failures.push('HRMS Excel export file missing');
+          else{
+            const hrmsBook=new ExcelJS.Workbook();await hrmsBook.xlsx.readFile(smokeHrmsExcelPath);
+            const expectedSheets=['Employees','Payroll','Leave','Shifts','Overtime','Approvals','Holidays','Company Setup','Attendance'];
+            if(expectedSheets.some(name=>!hrmsBook.getWorksheet(name)))result.failures.push('HRMS Excel export is missing one or more module sheets');
+            const exportedPayroll=hrmsBook.getWorksheet('Payroll');
+            if(exportedPayroll?.getRow(2).getCell(6).value!==5||exportedPayroll?.getRow(2).getCell(10).value!==13000)result.failures.push('HRMS Excel export lost days-cut or PF wage values');
+            if(hrmsBook.getWorksheet('Company Setup')?.getRow(2).getCell(2).value!=='Export Smoke Co')result.failures.push('HRMS Excel export lost company profile');
+          }
+        }catch(exportError){result.failures.push('Excel export verification exception: '+(exportError?.stack||exportError));}
         if(result.failures.length){console.error('HRMS smoke test failed:',result.failures.join('; '));finish(1);}else{console.log('HRMS smoke test passed');finish(0);}
       }catch(error){console.error('HRMS smoke test error:',error);finish(1);}
     };

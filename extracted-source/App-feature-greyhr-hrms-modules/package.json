@@ -13,8 +13,7 @@
   },
   "dependencies": {
     "exceljs": "^4.4.0",
-    "better-sqlite3": "^11.8.1",
-    "tesseract.js": "^6.0.1"
+    "better-sqlite3": "^11.8.1"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -32,10 +31,9 @@
       "renderer.js",
       "main.js",
       "preload.js",
-      "src/assets/**/*",
-      "package.json",
-      "ocr-data/**/*",
-      "src/hrms-core.js"
+      "src/hrms-core.js",
+      "src/**/*",
+      "package.json"
     ],
     "win": {
       "target": [
@@ -46,6 +44,9 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "asarUnpack": [
+      "**/*.node"
+    ]
   }
 }
