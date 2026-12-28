@@ -189,3 +189,11 @@ test('Excel import builds the supervisor alias lookup and normalizes header whit
  assert.ok(main.includes("byKey.set(norm(alias)+'|'+departmentKey,supervisor)"));
  assert.ok(main.includes("replace(/[\\p{P}\\p{S}\\s]+/gu,'' )")||main.includes("replace(/[\\p{P}\\p{S}\\s]+/gu,'')"));
 });
+
+test('fixed Office team members are normalized to the Office department',()=>{
+ assert.ok(renderer.includes('function applyKnownDepartmentAssignments()'));
+ assert.ok(renderer.includes("employee.department='Office'"));
+ assert.ok(renderer.includes("record.department='Office'"));
+ assert.ok(renderer.includes("['Bhagvan Deahmukh','Bhagwan Deshmukh']"));
+ assert.ok(renderer.includes("['Laxmi Mavshi','Laxmi Mavshi']"));
+});
