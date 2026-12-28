@@ -244,7 +244,7 @@ function show(view, hrTab) {
     reportAppError(error,'स्क्रीन उघडली, पण माहिती दाखवताना त्रुटी आली');
   }
 }
-document.querySelectorAll('.nav').forEach(b => b.onclick = () => b.dataset.view === 'hrms' ? openHrmsLoginGate() : show(b.dataset.view,b.dataset.hrTab||''));
+document.querySelectorAll('.nav').forEach(b => b.onclick = () => b.dataset.view === 'hrms' ? openHrmsLoginGate(b.dataset.hrTab||'') : show(b.dataset.view,b.dataset.hrTab||''));
 document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => show(b.dataset.goto));
 function table(headers, rows) {
   return rows.length
@@ -746,14 +746,14 @@ function hrmsInit(){
  applyHrmsPermissions();
  hrmsRender('leave');
 }
-function openHrmsLoginGate(){
- if(activeHrmsUser){show('hrms');return;}
+function openHrmsLoginGate(requestedTab=''){
+ if(activeHrmsUser){show('hrms',requestedTab||'payroll');return;}
  if(document.getElementById('hrmsLoginGate'))return;
   const gate=document.createElement('div');gate.id='hrmsLoginGate';gate.style.cssText='position:fixed;inset:0;z-index:99999;background:#080d1b;display:flex;align-items:center;justify-content:center;padding:24px';
   gate.innerHTML='<div class="panel" style="width:min(440px,95vw)"><h2>VR Enterprises · सुरक्षित लॉगिन</h2><p>सॉफ्टवेअर वापरण्यासाठी तुमचा Login ID आणि Password भरा.</p><form id="hrmsLoginForm" class="formrow"><label>Login ID<input name="username" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">लॉगिन</button></form><div id="hrmsLoginError" class="muted"></div></div>';
   document.body.appendChild(gate);
   const legacyDigest=async(salt,pwd)=>{const v=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pwd));return [...new Uint8Array(v)].map(n=>n.toString(16).padStart(2,'0')).join('');};
-  $('hrmsLoginForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const u=db.hrms.users.find(x=>x.username.toLowerCase()===v.username.toLowerCase()&&x.active!==false);if(!u||!u.passwordHash||!u.passwordSalt)return $('hrmsLoginError').textContent='Login ID किंवा Password चुकीचा आहे.';const isModern=u.passwordAlgorithm==='PBKDF2-SHA256';const valid=isModern?await window.HRMSCore.hashPassword(v.password,u.passwordSalt)===u.passwordHash:await legacyDigest(u.passwordSalt,v.password)===u.passwordHash;if(!valid)return $('hrmsLoginError').textContent='Login ID किंवा Password चुकीचा आहे.';if(!isModern){u.passwordSalt=crypto.randomUUID();u.passwordHash=await window.HRMSCore.hashPassword(v.password,u.passwordSalt);u.passwordAlgorithm='PBKDF2-SHA256';await window.attendanceAPI.save(db);}activeHrmsUser={id:u.id,name:u.name,role:u.role,employeeId:u.employeeId||null,supervisorId:u.supervisorId||null};gate.remove();applyHrmsPermissions();const allowed=HRMS_ROLE_ACCESS[u.role]||HRMS_ROLE_ACCESS.Employee;hrmsRender(allowed.tabs[0]||'self');show(allowed.views[0]||'hrms');};
+  $('hrmsLoginForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const u=db.hrms.users.find(x=>x.username.toLowerCase()===v.username.toLowerCase()&&x.active!==false);if(!u||!u.passwordHash||!u.passwordSalt)return $('hrmsLoginError').textContent='Login ID किंवा Password चुकीचा आहे.';const isModern=u.passwordAlgorithm==='PBKDF2-SHA256';const valid=isModern?await window.HRMSCore.hashPassword(v.password,u.passwordSalt)===u.passwordHash:await legacyDigest(u.passwordSalt,v.password)===u.passwordHash;if(!valid)return $('hrmsLoginError').textContent='Login ID किंवा Password चुकीचा आहे.';if(!isModern){u.passwordSalt=crypto.randomUUID();u.passwordHash=await window.HRMSCore.hashPassword(v.password,u.passwordSalt);u.passwordAlgorithm='PBKDF2-SHA256';await window.attendanceAPI.save(db);}activeHrmsUser={id:u.id,name:u.name,role:u.role,employeeId:u.employeeId||null,supervisorId:u.supervisorId||null};gate.remove();applyHrmsPermissions();const allowed=HRMS_ROLE_ACCESS[u.role]||HRMS_ROLE_ACCESS.Employee;const firstTab=allowed.tabs.includes(requestedTab)?requestedTab:(allowed.tabs[0]||'self');show('hrms',firstTab);};
 }
 
 function applyHrmsPermissions(){
