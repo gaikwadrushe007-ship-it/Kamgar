@@ -605,6 +605,22 @@ app.whenReady().then(() => {
             const attendanceAfterUpdate=await window.attendanceAPI.read();
             const updatedAttendance=attendanceAfterUpdate.attendance.filter(record=>record.name===smokeName&&record.date==='2026-12-29');
             if(!document.getElementById('importResult').textContent.includes('1 आधीच्या नोंदी अद्ययावत')||updatedAttendance.length!==1||updatedAttendance[0].status!=='Present')failures.push('WhatsApp re-import did not update existing attendance without duplication');
+            document.getElementById('filterDate').value='';
+            document.getElementById('dashboardMonth').value='2026-12';
+            document.getElementById('filterDate').dispatchEvent(new Event('change'));
+            const editAttendanceRow=[...document.querySelectorAll('#attendanceList tbody tr')].find(tr=>tr.cells[1]?.textContent.trim()==='Stress Worker 2');
+            const editAttendanceButton=editAttendanceRow?.querySelector('[data-edit]');
+            if(!editAttendanceButton)failures.push('Attendance edit action missing');
+            else{
+              const promptAnswers=['Stress Worker 2','2026-12-29','HD'];window.prompt=()=>promptAnswers.shift();
+              await editAttendanceButton.onclick();
+              const editedAttendance=(await window.attendanceAPI.read()).attendance.find(record=>record.name==='Stress Worker 2'&&record.date==='2026-12-29');
+              if(editedAttendance?.status!=='Half Day')failures.push('Attendance edit action failed');
+            }
+            const deleteAttendanceRow=[...document.querySelectorAll('#attendanceList tbody tr')].find(tr=>tr.cells[1]?.textContent.trim()==='Stress Worker 1');
+            const deleteAttendanceButton=deleteAttendanceRow?.querySelector('[data-attdel]');
+            if(!deleteAttendanceButton)failures.push('Attendance delete action missing');
+            else{await deleteAttendanceButton.onclick();if((await window.attendanceAPI.read()).attendance.some(record=>record.name==='Stress Worker 1'&&record.date==='2026-12-29'))failures.push('Attendance delete action failed');}
           }else failures.push('WhatsApp import controls missing');
           // Exercise a real Supervisor account, cross-department team assignment and dashboard isolation.
           const employeeListDepartment=document.getElementById('employeeListDepartment');
