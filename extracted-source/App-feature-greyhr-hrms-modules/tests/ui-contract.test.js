@@ -161,3 +161,12 @@ test('supervisor teams can span departments and the second-team mapping is appli
  const departmentChange=renderer.slice(renderer.indexOf("document.querySelectorAll('[data-empdept]')"),renderer.indexOf("document.querySelectorAll('[data-empedit]')"));
  assert.ok(!departmentChange.includes('employee.supervisorId=null'));
 });
+
+test('retired Aadhaar OCR is absent from the app and build dependencies',()=>{
+ assert.ok(!html.includes('aadhaarOcr'));
+ assert.ok(!renderer.includes('runAadhaarOcr'));
+ assert.ok(!renderer.includes('parseAadhaarOcrText'));
+ assert.ok(!main.includes("aadhaar:ocr"));
+ assert.ok(!main.includes("tesseract.js"));
+ assert.ok(!packageJson.includes('tesseract.js'));
+});
