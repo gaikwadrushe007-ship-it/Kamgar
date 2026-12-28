@@ -220,3 +220,7 @@ test('Electron smoke test saves payroll with PF, days-cut and advance calculatio
  assert.ok(main.includes("Payroll save, PF, days cut or advance balance calculation failed"));
  assert.ok(main.includes("payrollForm.onsubmit({preventDefault()"));
 });
+
+test('Electron smoke test saves and validates leave, shift, overtime, approvals, self-service and company setup',()=>{
+ for(const phrase of ['Overlapping leave request was not blocked','Overlapping shift was not blocked','Overtime or holiday duplicate validation failed','Leave or overtime approval did not update its source record','Employee self-service PIN login failed','Company profile save failed'])assert.ok(main.includes(phrase));
+});
