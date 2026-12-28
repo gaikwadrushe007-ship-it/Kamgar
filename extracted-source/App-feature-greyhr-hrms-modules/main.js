@@ -618,9 +618,9 @@ app.whenReady().then(() => {
           else{
             editEmployeeButton.click();
             const editForm=document.getElementById('employeeEditForm');
-            editForm.elements.namedItem('editEmployeeSalary').value='19000';
-            editForm.elements.namedItem('editEmployeePhone').value='9876543210';
-            editForm.elements.namedItem('editEmployeeAddress').value='Pune';
+            document.getElementById('editEmployeeSalary').value='19000';
+            document.getElementById('editEmployeePhone').value='9876543210';
+            document.getElementById('editEmployeeAddress').value='Pune';
             await editForm.onsubmit({preventDefault(){},target:editForm});
             const edited=(await window.attendanceAPI.read()).employees.filter(employee=>employee.name===smokeName);
             if(edited.length!==1||Number(edited[0]?.salary)!==19000||edited[0]?.phone!=='9876543210')failures.push('Employee edit did not update the existing record');
