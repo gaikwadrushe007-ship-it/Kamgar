@@ -119,6 +119,9 @@ test('fresh install requires authenticated Admin login instead of local unauthen
  assert.ok(renderer.includes('ensureBootstrapAdmin();'));
  assert.ok(renderer.includes('passwordSalt:'));
  assert.ok(renderer.includes('passwordHash:'));
+ assert.ok(renderer.includes("passwordAlgorithm:'PBKDF2-SHA256'"));
+ assert.ok(renderer.includes('window.HRMSCore.hashPassword'));
+ assert.ok(renderer.includes('legacyDigest'));
  assert.ok(renderer.includes("if(!document.getElementById('hrmsLoginGate')&&db.hrms.users?.length)"));
  assert.ok(!renderer.includes("id:'local-admin',name:'Administrator',role:'Admin'"));
 });
