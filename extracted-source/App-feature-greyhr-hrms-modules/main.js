@@ -6,7 +6,12 @@ const ExcelJS = require('exceljs');
 const HRMSCore = require('./src/hrms-core');
 const smokeTest = process.argv.includes('--smoke-test');
 const smokeUserDataPath = path.join(app.getPath('temp'), 'kamgar-hajeri-smoke-' + process.pid);
-if (smokeTest) { app.disableHardwareAcceleration(); app.setPath('userData', smokeUserDataPath); fs.mkdirSync(smokeUserDataPath,{recursive:true}); }
+const smokeBackupPath = path.join(smokeUserDataPath, 'smoke-backup.json');
+if (smokeTest) {
+  app.disableHardwareAcceleration(); app.setPath('userData', smokeUserDataPath); fs.mkdirSync(smokeUserDataPath,{recursive:true});
+  dialog.showSaveDialog = async () => ({canceled:false,filePath:smokeBackupPath});
+  dialog.showOpenDialog = async () => ({canceled:false,filePaths:[smokeBackupPath]});
+}
 
 let database;
 const SUPERVISOR_DEFS = [
@@ -584,6 +589,14 @@ app.whenReady().then(() => {
             supervisorForm.elements.namedItem('supervisorId').value='sup-jagdish-pagare';
             supervisorForm.elements.namedItem('password').value='smoke-only-password-123';
             await supervisorForm.onsubmit({preventDefault(){},target:supervisorForm});
+          }
+          const beforeRestore=await window.attendanceAPI.read();
+          const backupResult=await window.attendanceAPI.backup();
+          if(backupResult.canceled)failures.push('Database backup failed');
+          else{
+            await window.attendanceAPI.save({...beforeRestore,employees:[],attendance:[]});
+            const restoreResult=await window.attendanceAPI.restore();
+            if(restoreResult.canceled||restoreResult.data.employees.length!==beforeRestore.employees.length||!restoreResult.data.hrms.users.some(user=>user.username==='supervisor-smoke'))failures.push('Database restore failed to recover employee or user data');
           }
           const loginForm=document.getElementById('hrmsLoginForm');
           if(!loginForm||typeof loginForm.onsubmit!=='function')failures.push('Supervisor login form missing');
