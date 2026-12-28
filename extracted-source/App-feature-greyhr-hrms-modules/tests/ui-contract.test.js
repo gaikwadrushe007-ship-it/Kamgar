@@ -268,4 +268,10 @@ test('Electron smoke test merges duplicate Aadesh Chitnis roster rows into one e
 test('WhatsApp import is nested directly under attendance in the main navigation',()=>{const attendance=html.indexOf('data-view="attendance"'),importButton=html.indexOf('data-view="import"'),groupStart=html.lastIndexOf('<div class="nav-group">',attendance),groupEnd=html.indexOf('</div>',importButton);assert.ok(groupStart>=0&&attendance<importButton&&importButton<groupEnd);assert.ok(html.indexOf('data-view="employees"')<attendance);assert.ok(html.indexOf('data-hr-tab="payroll"')>importButton);assert.ok(css.includes('.nav-child{'));});
 
 test('startup leaves the main application clickable and opens HRMS authentication only on HRMS navigation',()=>{
- const startup=renderer.slice(renderer.indexOf('(async () => {'),renderer.indexOf('// GreyHR-inspired offline HRMS extension'));\n assert.ok(startup.includes('hrmsInit();'));\n assert.ok(!startup.includes('hrmsLoginGate'));\n assert.ok(renderer.includes("b.dataset.view === 'hrms' ? openHrmsLoginGate()"));\n assert.ok(renderer.includes("if(document.getElementById('hrmsLoginGate'))return;"));\n assert.ok(renderer.includes("gate.style.cssText='position:fixed;inset:0;z-index:99999"));\n});\n
+ const startup=renderer.slice(renderer.indexOf('(async () => {'),renderer.indexOf('// GreyHR-inspired offline HRMS extension'));
+ assert.ok(startup.includes('hrmsInit();'));
+ assert.ok(!startup.includes('hrmsLoginGate'));
+ assert.ok(renderer.includes("b.dataset.view === 'hrms' ? openHrmsLoginGate()"));
+ assert.ok(renderer.includes("if(document.getElementById('hrmsLoginGate'))return;"));
+ assert.ok(renderer.includes("gate.style.cssText='position:fixed;inset:0;z-index:99999"));
+});
