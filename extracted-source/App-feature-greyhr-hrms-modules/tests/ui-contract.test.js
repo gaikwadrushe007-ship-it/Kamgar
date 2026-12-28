@@ -122,3 +122,13 @@ test('fresh install requires authenticated Admin login instead of local unauthen
  assert.ok(renderer.includes("if(!document.getElementById('hrmsLoginGate')&&db.hrms.users?.length)"));
  assert.ok(!renderer.includes("id:'local-admin',name:'Administrator',role:'Admin'"));
 });
+
+test('attendance form writes to the database and not a render-local filtered array',()=>{
+ const start=renderer.indexOf("$('attendanceForm').onsubmit");
+ const end=renderer.indexOf('function parseAadhaarOcrText',start);
+ const handler=renderer.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.ok(handler.includes('db.attendance.filter'));
+ assert.ok(handler.includes('db.attendance.push'));
+ assert.ok(!handler.includes('visibleAttendance'));
+});
