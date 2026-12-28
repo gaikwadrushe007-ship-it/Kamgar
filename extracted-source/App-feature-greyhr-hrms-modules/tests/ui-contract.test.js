@@ -144,6 +144,7 @@ test('clean-start migration resets legacy employee and attendance data only once
 
 test('ECR CSV and HRMS Excel include month days, paid days and days cut',()=>{
  assert.ok(renderer.includes("'Month Days','Paid Days','Days Cut'"));
+ assert.ok(renderer.includes("$('hrEcrPrint').onclick"));
  assert.ok(renderer.includes("Math.max(0,Number(x.monthDays||0)-Number(x.paidDays||0))"));
  assert.ok(main.includes("'Month Days','Paid Days','Days Cut'"));
 });
