@@ -228,6 +228,9 @@ app.whenReady().then(() => {
   // The marker prevents later app updates from clearing data entered after this clean release.
   database.exec('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   const cleanStart = database.prepare('SELECT value FROM app_meta WHERE key = ?').get('clean-start-version');
+  if (smokeTest && !cleanStart) {
+    writeDb({employees:[{id:'legacy-smoke-employee',name:'Legacy Employee'}],attendance:[{id:'legacy-smoke-attendance',name:'Legacy Employee',date:'2026-12-01',status:'Present'}]});
+  }
   if (cleanStart?.value !== CLEAN_START_VERSION) {
     database.prepare('DELETE FROM app_state').run();
     database.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
@@ -235,6 +238,10 @@ app.whenReady().then(() => {
     writeDb(emptyDb());
   } else if (!database.prepare('SELECT id FROM app_state WHERE id = 1').get()) {
     writeDb(emptyDb());
+  }
+  if (smokeTest) {
+    const cleanState = readDb();
+    if (cleanState.employees.length || cleanState.attendance.length) throw new Error('Clean-start migration retained legacy employee or attendance data.');
   }
 
   // One-time safety snapshot after any legacy JSON migration and before UI data backfill.
