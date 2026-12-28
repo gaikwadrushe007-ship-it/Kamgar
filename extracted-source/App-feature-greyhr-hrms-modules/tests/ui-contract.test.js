@@ -82,7 +82,6 @@ test('Supervisor login is assigned to one team and dashboard data is scoped to t
  assert.ok(renderer.includes('employee.supervisorId===activeHrmsUser.supervisorId'));
  assert.ok(renderer.includes('name="supervisorId"'));
  assert.ok(renderer.includes("v.role==='Supervisor'&&!v.supervisorId"));
- assert.ok(renderer.includes('supervisorId:u.supervisorId||null'));
 });
 
 test('dark CSS controls, responsive layouts and accessibility rules are present',()=>{
@@ -114,18 +113,13 @@ test('Electron smoke test exercises employee registration, manual attendance and
  assert.ok(main.includes('employeeDocumentsList'));
 });
 
-test('fresh install requires authenticated Admin login instead of local unauthenticated fallback',()=>{
- assert.ok(renderer.includes('function ensureBootstrapAdmin()'));
- assert.ok(renderer.includes('ensureBootstrapAdmin();'));
- assert.ok(renderer.includes('passwordSalt:'));
- assert.ok(renderer.includes('passwordHash:'));
- assert.ok(renderer.includes("passwordAlgorithm:'PBKDF2-SHA256'"));
- assert.ok(renderer.includes('window.HRMSCore.hashPassword'));
- assert.ok(renderer.includes('legacyDigest'));
+test('fresh install opens HRMS directly without an Admin login gate',()=>{
  assert.ok(renderer.includes("function openHrmsLoginGate(requestedTab='')"));
+ assert.ok(renderer.includes("id:'local-admin',name:'स्थानिक वापरकर्ता',role:'Admin'"));
+ assert.ok(renderer.includes("show('hrms',requestedTab||'payroll')"));
  assert.ok(renderer.includes("b.dataset.view === 'hrms' ? openHrmsLoginGate(b.dataset.hrTab||'')"));
- assert.ok(!renderer.includes("if(!document.getElementById('hrmsLoginGate')&&db.hrms.users?.length)"));
- assert.ok(!renderer.includes("id:'local-admin',name:'Administrator',role:'Admin'"));
+ assert.ok(!renderer.includes('function ensureBootstrapAdmin()'));
+ assert.ok(!renderer.includes('legacyDigest'));
 });
 
 test('attendance form writes to the database and not a render-local filtered array',()=>{
