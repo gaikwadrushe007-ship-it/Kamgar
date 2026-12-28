@@ -1,5 +1,5 @@
 name: Build Kamgar Windows Installer
-# Smoke tests verify generated Excel workbook contents.
+# Smoke tests verify the main Kamgar Hajeri app; the future Supervisor App has separate login tests.
 
 on:
   workflow_dispatch:
