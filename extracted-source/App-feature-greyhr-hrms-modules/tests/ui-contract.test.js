@@ -278,14 +278,14 @@ test('startup leaves the main application clickable and opens HRMS authenticatio
 
 
 test('complete application theme keeps native controls, dropdown menus and dialogs in dark mode',()=>{
- assert.match(css,/:root\\s*\\{[^}]*color-scheme:\\s*dark/s);
- assert.match(css,/input,select,textarea\\s*\\{[^}]*background:[^}]*color:/s);
- assert.match(css,/select\\s*\\{[^}]*color-scheme:\\s*dark/s);
- assert.match(css,/select option,\\s*select optgroup\\s*\\{[^}]*background-color:\\s*#[0-9a-f]{3,8}[^}]*color:/is);
- assert.match(css,/select option:checked\\s*\\{[^}]*background-color:/s);
- assert.match(css,/select option:disabled\\s*\\{[^}]*color:/s);
- assert.match(css,/\.edit-dialog\\s*\\{[^}]*background:[^}]*color:/s);
- assert.match(css,/\.edit-dialog::backdrop\\s*\\{[^}]*background:/s);
+ assert.match(css,/:root\s*\{[^}]*color-scheme:\s*dark/s);
+ assert.match(css,/input,select,textarea\s*\{[^}]*background:[^}]*color:/s);
+ assert.match(css,/select\s*\{[^}]*color-scheme:\s*dark/s);
+ assert.match(css,/select option,\s*select optgroup\s*\{[^}]*background-color:\s*#[0-9a-f]{3,8}[^}]*color:/is);
+ assert.match(css,/select option:checked\s*\{[^}]*background-color:/s);
+ assert.match(css,/select option:disabled\s*\{[^}]*color:/s);
+ assert.match(css,/\.edit-dialog\s*\{[^}]*background:[^}]*color:/s);
+ assert.match(css,/\.edit-dialog::backdrop\s*\{[^}]*background:/s);
  assert.match(css,/input:disabled,select:disabled,textarea:disabled/);
 });
 
@@ -293,14 +293,14 @@ test('dark theme has visible focus, hover, table, scrollbar and reduced-motion s
  assert.match(css,/button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible/);
  assert.match(css,/input:hover,select:hover,textarea:hover/);
  assert.match(css,/tbody tr:hover td/);
- assert.match(css,/::-webkit-scrollbar-track\\s*\\{[^}]*background:/s);
- assert.match(css,/::-webkit-scrollbar-thumb\\s*\\{[^}]*background:/s);
- assert.match(css,/@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)/);
- assert.match(css,/@media\\s*\\(max-width:\\s*760px\\)/);
+ assert.match(css,/::-webkit-scrollbar-track\s*\{[^}]*background:/s);
+ assert.match(css,/::-webkit-scrollbar-thumb\s*\{[^}]*background:/s);
+ assert.match(css,/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+ assert.match(css,/@media\s*\(max-width:\s*760px\)/);
 });
 
 test('dashboard keeps monthly summary before backup at desktop and compact widths',()=>{
- assert.match(css,/#dashboard>\\.panel:nth-child\\(6\\)\\{grid-area:monthly\\}/);
- assert.match(css,/#dashboard>\\.panel:nth-child\\(7\\)\\{grid-area:backup\\}/);
- assert.match(css,/@media\\(max-width:1180px\\)\\{[^}]*grid-template-areas:"filters" "stats" "quick" "today" "notifications" "monthly" "backup"/s);
+ assert.match(css,/#dashboard>\.panel:nth-child\(6\)\{grid-area:monthly\}/);
+ assert.match(css,/#dashboard>\.panel:nth-child\(7\)\{grid-area:backup\}/);
+ assert.match(css,/@media\(max-width:1180px\)\{[^}]*grid-template-areas:"filters" "stats" "quick" "today" "notifications" "monthly" "backup"/s);
 });
