@@ -248,3 +248,8 @@ test('Electron smoke test exercises attendance edit and delete actions',()=>{
  assert.ok(main.includes('Attendance edit action failed'));
  assert.ok(main.includes('Attendance delete action failed'));
 });
+
+test('Electron smoke test deletes an employee after removing their attendance record',()=>{
+ assert.ok(main.includes('Employee delete action failed'));
+ assert.ok(main.includes("deleteEmployeeButton.onclick()"));
+});
