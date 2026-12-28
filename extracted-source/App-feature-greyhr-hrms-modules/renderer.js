@@ -719,7 +719,7 @@ function applyCompanyBranding(){
 function ensureBootstrapAdmin(){
  db.hrms.users=Array.isArray(db.hrms.users)?db.hrms.users:[];
  if(!db.hrms.users.some(user=>user.role==='Admin')){
-  db.hrms.users.push({id:'bootstrap-admin',name:'Administrator',username:'Admin',role:'Admin',passwordSalt:'04c66fc8dfc55f636b03c2cf3d6b08b3',passwordHash:'e0bf0eb1ee5a9a36dcbdb99c39ab4223464f7b0ae853b23672d6a44de844ab6e',passwordAlgorithm:'SHA-256-LEGACY',active:true,createdAt:new Date().toISOString()});
+  db.hrms.users.push({id:'bootstrap-admin',name:'Administrator',username:'Admin',role:'Admin',passwordSalt:'04c66fc8dfc55f636b03c2cf3d6b08b3',passwordHash:'db4f767cfa17d1a85d1fc072f4b2f50e85aec7802cf9f38895425fcda00774a6',passwordAlgorithm:'PBKDF2-SHA256',active:true,createdAt:new Date().toISOString()});
  }
 }
 function hrmsInit(){
