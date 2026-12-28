@@ -712,7 +712,7 @@ app.whenReady().then(() => {
             await importEmployeeButton.onclick();
             const importedState=await window.attendanceAPI.read();
             const importedWorkers=importedState.employees.filter(employee=>employee.name==='Excel Import Worker'&&employee.department==='C');
-            if(importedWorkers.length!==1||Number(importedWorkers[0]?.salary)!==18000||importedWorkers[0]?.supervisorId!=='sup-dipak-godse')failures.push('Excel import did not update the existing worker, merge duplicate salary rows or assign the supervisor team');
+            if(importedWorkers.length!==1||Number(importedWorkers[0]?.salary)!==18000||importedWorkers[0]?.supervisorId!=='sup-dipak-godse')failures.push('Excel import mismatch: '+JSON.stringify({workers:importedWorkers,matchingName:importedState.employees.filter(employee=>employee.name==='Excel Import Worker'),supervisors:importedState.supervisors?.map(x=>({id:x.id,name:x.name,department:x.department}))}));
             const officeCorrections=['Bhagwan Deshmukh','Sunil Kuchekar','Rishikesh Gaikwad','Ankush Shinde','Mavshi','Laxmi Mavshi'];
             if(officeCorrections.some(name=>!importedState.employees.some(employee=>employee.name===name&&employee.department==='Office')))failures.push('Fixed Office team department corrections failed during Excel import');
             const dipakSecondTeam=['Vaibhav Ambhore','Ajay More','Rohan Gevande'];
