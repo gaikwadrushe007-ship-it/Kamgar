@@ -325,6 +325,16 @@ function render() {
   $('employeeList').innerHTML = employeeDepartmentFilter ? table(['नाव','पद','सुपरवायझरची टीम','पगार (₹/महिना)','विभाग','मोबाईल','आधार (शेवटचे ४ अंक)','कागदपत्रे','कृती'], db.employees.slice().sort((a,b)=>(a.sortOrder??999999)-(b.sortOrder??999999)).filter(e => canonicalDepartmentName(e.department || '') === canonicalDepartmentName(employeeDepartmentFilter)).map(e =>
     '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.designation||'') + '</td><td><select class="dept-select" data-empsup="' + esc(e.id) + '" ' + (e.isSupervisor?'disabled':'') + '>' + supervisorOptions(e) + '</select></td><td>₹' + Number(e.salary || 0).toLocaleString('en-IN') + '</td><td><select class="dept-select" data-empdept="' + esc(e.id) + '" ' + (e.isSupervisor?'disabled':'') + '>' + departmentOptions(e.department || 'विभाग नेमलेला नाही') + '</select></td><td>' + esc(e.phone || '') + '</td><td>' + esc(e.aadhaar ? '•••• •••• ' + e.aadhaar.slice(-4) : '') + '</td><td>' + (e.documents||[]).map(d=>'<a download="'+esc(d.name)+'" href="'+esc(d.dataUrl)+'">'+esc(d.name)+'</a>').join('<br>') + '</td><td><button class="secondary" data-empedit="' + esc(e.id) + '">बदला</button> <button class="danger" data-del="' + esc(e.id) + '">काढा</button></td></tr>'
   )) : '<div class="empty">कामगारांची यादी पाहण्यासाठी आधी विभाग निवडा.</div>';
+  const documentRows=db.employees.flatMap(employee=>(employee.documents||[]).map(doc=>'<tr><td>'+esc(employee.name)+'</td><td>'+esc(employee.department||'विभाग नेमलेला नाही')+'</td><td>'+esc(doc.name)+'</td><td><a download="'+esc(doc.name)+'" href="'+esc(doc.dataUrl)+'">उघडा / डाउनलोड</a></td><td><button type="button" class="danger" data-docdel="'+esc(employee.id)+'" data-document-id="'+esc(doc.id)+'">काढा</button></td></tr>'));
+  const docsRoot=$('employeeDocumentsList');
+  if(docsRoot)docsRoot.innerHTML=table(['कर्मचारी','विभाग','कागदपत्र','फाईल','कृती'],documentRows);
+  document.querySelectorAll('[data-docdel]').forEach(button=>button.onclick=async()=>{
+    const employee=db.employees.find(x=>x.id===button.dataset.docdel);
+    if(!employee)return;
+    if(!confirm('हे कर्मचारी कागदपत्र कायमचे काढायचे?'))return;
+    employee.documents=(employee.documents||[]).filter(doc=>doc.id!==button.dataset.documentId);
+    await persist();
+  });
   $('supervisorList').innerHTML = table(['सुपरवायझर','विभाग','टीममधील कर्मचारी'], (db.supervisors||DEFAULT_SUPERVISORS).slice().sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0)).map(s=>'<tr><td>'+esc(s.name)+'</td><td>'+esc(s.department)+'</td><td>'+db.employees.filter(e=>e.supervisorId===s.id&&!e.isSupervisor).length+'</td></tr>'));
   document.querySelectorAll('[data-empsup]').forEach(el=>el.onchange=async()=>{
     const employee=db.employees.find(e=>e.id===el.dataset.empsup);
