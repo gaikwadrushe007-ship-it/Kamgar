@@ -229,3 +229,8 @@ test('Electron smoke test edits employee details without creating a duplicate',(
  assert.ok(main.includes('Employee edit did not update the existing record'));
  assert.ok(main.includes("editEmployeeButton.click()"));
 });
+
+test('Electron smoke test edits and deletes a shift after overlap validation',()=>{
+ assert.ok(main.includes("Shift edit or delete failed"));
+ assert.ok(main.includes("deleteShiftButton.onclick()"));
+});
