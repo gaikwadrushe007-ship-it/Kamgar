@@ -224,3 +224,8 @@ test('Electron smoke test saves payroll with PF, days-cut and advance calculatio
 test('Electron smoke test saves and validates leave, shift, overtime, approvals, self-service and company setup',()=>{
  for(const phrase of ['Overlapping leave request was not blocked','Overlapping shift was not blocked','Overtime or holiday duplicate validation failed','Leave or overtime approval did not update its source record','Employee self-service PIN login failed','Company profile save failed'])assert.ok(main.includes(phrase));
 });
+
+test('Electron smoke test edits employee details without creating a duplicate',()=>{
+ assert.ok(main.includes('Employee edit did not update the existing record'));
+ assert.ok(main.includes("editEmployeeButton.click()"));
+});
