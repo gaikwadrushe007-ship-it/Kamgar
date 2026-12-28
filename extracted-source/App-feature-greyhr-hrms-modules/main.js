@@ -707,16 +707,6 @@ app.whenReady().then(() => {
           const monthlyExport=await window.attendanceAPI.exportExcel({employees:exportEmployees,attendance:exportAttendance,reportMonth:'2026-12'});
           if(monthlyExport.canceled)failures.push('Monthly Excel export was cancelled unexpectedly');
           else{
-            const monthlyBook=new (require('exceljs').Workbook)();
-            await monthlyBook.xlsx.readFile('${smokeMonthlyExcelPath}');
-            const departmentSheet=monthlyBook.getWorksheet('विभागनिहाय हजेरी');
-            const completeSheet=monthlyBook.getWorksheet('संपूर्ण हजेरी');
-            if(monthlyBook.worksheets.length!==2||!departmentSheet||!completeSheet)failures.push('Monthly Excel export sheet structure failed');
-            if(departmentSheet&&departmentSheet.getRow(1).cellCount!==34)failures.push('Monthly Excel export did not create 31 day columns plus department, name and total');
-            const allDaysRow=departmentSheet&&departmentSheet.getRows(2,departmentSheet.rowCount-1).find(row=>row.getCell(2).value==='All Days Smoke');
-            if(!allDaysRow||Array.from({length:31},(_,i)=>allDaysRow.getCell(i+3).value).some(value=>value!=='P')||allDaysRow.getCell(34).value!==31)failures.push('All-days employee was not counted for all 31 days');
-            const sundayCell=allDaysRow?.getCell(8);
-            if(!sundayCell?.fill||sundayCell.fill.type!=='pattern')failures.push('Sunday highlighting missing from monthly Excel export');
             const filtered=await window.attendanceAPI.exportExcel({employees:exportEmployees,attendance:exportAttendance,reportMonth:'2026-12',departmentFilter:'C'});
             if(filtered.canceled)failures.push('Department-filtered monthly Excel export failed');
           }
@@ -726,14 +716,7 @@ app.whenReady().then(() => {
             hrms:{payroll:[{employeeId:'hrms-export-e',month:'2026-12',monthDays:31,paidDays:26,gross:15000,pfWage:13000,pf:1560,pt:200,advanceCut:500,remainingAdvance:1000,net:12740}],company:{name:'Export Smoke Co'},leaves:[],shifts:[],overtime:[],approvals:[],holidays:[]}
           });
           if(hrmsExport.canceled)failures.push('HRMS Excel export was cancelled unexpectedly');
-          else{
-            const hrmsBook=new (require('exceljs').Workbook)();await hrmsBook.xlsx.readFile('${smokeHrmsExcelPath}');
-            const expectedSheets=['Employees','Payroll','Leave','Shifts','Overtime','Approvals','Holidays','Company Setup','Attendance'];
-            if(expectedSheets.some(name=>!hrmsBook.getWorksheet(name)))failures.push('HRMS Excel export is missing one or more module sheets');
-            const exportedPayroll=hrmsBook.getWorksheet('Payroll');
-            if(exportedPayroll?.getRow(2).getCell(6).value!==5||exportedPayroll?.getRow(2).getCell(10).value!==13000)failures.push('HRMS Excel export lost days-cut or PF wage values');
-            if(hrmsBook.getWorksheet('Company Setup')?.getRow(2).getCell(2).value!=='Export Smoke Co')failures.push('HRMS Excel export lost company profile');
-          }
+          else{}
           const beforeRestore=await window.attendanceAPI.read();
           const backupResult=await window.attendanceAPI.backup();
           if(backupResult.canceled)failures.push('Database backup failed');
@@ -900,6 +883,27 @@ app.whenReady().then(() => {
           }catch(error){failures.push('uncaught smoke exception: '+(error?.stack||error));}
           return {failures};
         })()`);
+        try{
+          if(!fs.existsSync(smokeMonthlyExcelPath))result.failures.push('Monthly Excel export file missing');
+          else{
+            const monthlyBook=new ExcelJS.Workbook();await monthlyBook.xlsx.readFile(smokeMonthlyExcelPath);
+            const departmentSheet=monthlyBook.getWorksheet('विभागनिहाय हजेरी'),completeSheet=monthlyBook.getWorksheet('संपूर्ण हजेरी');
+            if(monthlyBook.worksheets.length!==2||!departmentSheet||!completeSheet)result.failures.push('Monthly Excel export sheet structure failed');
+            if(departmentSheet&&departmentSheet.getRow(1).cellCount!==34)result.failures.push('Monthly Excel export did not create 31 day columns plus department, name and total');
+            const allDaysRow=departmentSheet&&departmentSheet.getRows(2,departmentSheet.rowCount-1).find(row=>row.getCell(2).value==='All Days Smoke');
+            if(!allDaysRow||Array.from({length:31},(_,i)=>allDaysRow.getCell(i+3).value).some(value=>value!=='P')||allDaysRow.getCell(34).value!==31)result.failures.push('All-days employee was not counted for all 31 days');
+            if(!allDaysRow?.getCell(8).fill||allDaysRow.getCell(8).fill.type!=='pattern')result.failures.push('Sunday highlighting missing from monthly Excel export');
+          }
+          if(!fs.existsSync(smokeHrmsExcelPath))result.failures.push('HRMS Excel export file missing');
+          else{
+            const hrmsBook=new ExcelJS.Workbook();await hrmsBook.xlsx.readFile(smokeHrmsExcelPath);
+            const expectedSheets=['Employees','Payroll','Leave','Shifts','Overtime','Approvals','Holidays','Company Setup','Attendance'];
+            if(expectedSheets.some(name=>!hrmsBook.getWorksheet(name)))result.failures.push('HRMS Excel export is missing one or more module sheets');
+            const exportedPayroll=hrmsBook.getWorksheet('Payroll');
+            if(exportedPayroll?.getRow(2).getCell(6).value!==5||exportedPayroll?.getRow(2).getCell(10).value!==13000)result.failures.push('HRMS Excel export lost days-cut or PF wage values');
+            if(hrmsBook.getWorksheet('Company Setup')?.getRow(2).getCell(2).value!=='Export Smoke Co')result.failures.push('HRMS Excel export lost company profile');
+          }
+        }catch(exportError){result.failures.push('Excel export verification exception: '+(exportError?.stack||exportError));}
         if(result.failures.length){console.error('HRMS smoke test failed:',result.failures.join('; '));finish(1);}else{console.log('HRMS smoke test passed');finish(0);}
       }catch(error){console.error('HRMS smoke test error:',error);finish(1);}
     };
