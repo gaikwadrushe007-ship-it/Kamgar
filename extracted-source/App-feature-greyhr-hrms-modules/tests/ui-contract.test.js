@@ -271,7 +271,7 @@ test('startup leaves the main application clickable and opens HRMS authenticatio
  const startup=renderer.slice(renderer.indexOf('(async () => {'),renderer.indexOf('// GreyHR-inspired offline HRMS extension'));
  assert.ok(startup.includes('hrmsInit();'));
  assert.ok(!startup.includes('hrmsLoginGate'));
- assert.ok(renderer.includes("b.dataset.view === 'hrms' ? openHrmsLoginGate()"));
+ assert.ok(renderer.includes("b.dataset.view === 'hrms' ? openHrmsLoginGate(b.dataset.hrTab||'')"));
  assert.ok(renderer.includes("if(document.getElementById('hrmsLoginGate'))return;"));
  assert.ok(renderer.includes("gate.style.cssText='position:fixed;inset:0;z-index:99999"));
 });
