@@ -601,6 +601,10 @@ app.whenReady().then(() => {
             importText.value=[smokeName+' Absent',...stressWorkers.map(worker=>worker.name+' Present')].join('\\n');importDate.value='2026-12-29';
             await importButton.onclick();
             if(!document.getElementById('importResult').textContent.includes('10 नवीन'))failures.push('WhatsApp import failed for 10 employees across departments');
+            importText.value=smokeName+' Present';await importButton.onclick();
+            const attendanceAfterUpdate=await window.attendanceAPI.read();
+            const updatedAttendance=attendanceAfterUpdate.attendance.filter(record=>record.name===smokeName&&record.date==='2026-12-29');
+            if(!document.getElementById('importResult').textContent.includes('1 आधीच्या नोंदी अद्ययावत')||updatedAttendance.length!==1||updatedAttendance[0].status!=='Present')failures.push('WhatsApp re-import did not update existing attendance without duplication');
           }else failures.push('WhatsApp import controls missing');
           // Exercise a real Supervisor account, cross-department team assignment and dashboard isolation.
           const employeeListDepartment=document.getElementById('employeeListDepartment');
