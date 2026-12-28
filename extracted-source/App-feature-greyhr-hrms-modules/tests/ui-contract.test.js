@@ -154,4 +154,6 @@ test('supervisor teams can span departments and the second-team mapping is appli
  assert.ok(renderer.includes('const list=(db.supervisors||DEFAULT_SUPERVISORS);'));
  assert.ok(renderer.includes("if(el.value&&!supervisor)return alert"));
  assert.ok(!renderer.includes('सुपरवायझर एकाच विभागात असणे आवश्यक आहे'));
+ const departmentChange=renderer.slice(renderer.indexOf("document.querySelectorAll('[data-empdept]')"),renderer.indexOf("document.querySelectorAll('[data-empedit]')"));
+ assert.ok(!departmentChange.includes('employee.supervisorId=null'));
 });
