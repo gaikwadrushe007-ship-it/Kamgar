@@ -100,7 +100,7 @@ test('dark CSS controls, responsive layouts and accessibility rules are present'
 test('employee documents management is visible and upload/remove actions are wired',()=>{
  assert.ok(html.includes('id="employeeDocumentsList"'));
  assert.ok(html.includes('id="empDocs"'));
- assert.ok(renderer.includes("const documentRows=db.employees.flatMap"));
+ assert.ok(renderer.includes("const documentRows=visibleEmployees.flatMap"));
  assert.ok(renderer.includes("data-docdel"));
  assert.ok(renderer.includes("employee.documents=(employee.documents||[]).filter"));
  assert.ok(main.includes("employeeDocumentsList"));
