@@ -234,3 +234,8 @@ test('Electron smoke test edits and deletes a shift after overlap validation',()
  assert.ok(main.includes("Shift edit or delete failed"));
  assert.ok(main.includes("deleteShiftButton.onclick()"));
 });
+
+test('Electron smoke test re-imports WhatsApp attendance as an update without duplicates',()=>{
+ assert.ok(main.includes('WhatsApp re-import did not update existing attendance without duplication'));
+ assert.ok(main.includes("updatedAttendance.length!==1"));
+});
