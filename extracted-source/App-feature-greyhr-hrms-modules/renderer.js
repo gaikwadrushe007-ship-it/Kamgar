@@ -737,20 +737,25 @@ function hrmsInit(){
  fillDepartmentSelects();
  const nav=document.querySelector('.sidebar nav');
  if(nav&&!document.querySelector('[data-view="hrms"]')){
-  const b=document.createElement('button');b.className='nav';b.dataset.view='hrms';b.textContent='▣ HR व्यवस्थापन';nav.appendChild(b);b.onclick=()=>show('hrms');
+  const b=document.createElement('button');b.className='nav';b.dataset.view='hrms';b.textContent='▣ HR व्यवस्थापन';nav.appendChild(b);b.onclick=()=>openHrmsLoginGate();
  }
  if(!$('hrms')){const s=document.createElement('section');s.id='hrms';s.className='view hidden';s.innerHTML='<div class="panel"><h2>HR व्यवस्थापन</h2><div class="actions" id="hrTabs"><button class="secondary" data-hr="payroll">पगार</button><button class="secondary" data-hr="leave">रजा</button><button class="secondary" data-hr="shift">शिफ्ट</button><button class="secondary" data-hr="approval">मंजुरी</button><button class="secondary" data-hr="reports">रिपोर्ट</button><button class="secondary" data-hr="time">ओव्हरटाइम / सुट्ट्या</button><button class="secondary" data-hr="self">कर्मचारी पोर्टल</button><button class="secondary" data-hr="settings">⚙ सेटिंग</button></div></div><div id="hrContent"></div>';document.querySelector('main').insertBefore(s,document.querySelector('footer'));}
  document.querySelectorAll('[data-hr]').forEach(b=>b.onclick=()=>{if(activeHrmsUser&&!(HRMS_ROLE_ACCESS[activeHrmsUser.role]?.tabs||[]).includes(b.dataset.hr))return alert('या HRMS मॉड्यूलची परवानगी नाही.');hrmsRender(b.dataset.hr);});
- if(!document.getElementById('hrmsLoginGate')&&db.hrms.users?.length){
+
+
+ applyHrmsPermissions();
+ hrmsRender('leave');
+}
+function openHrmsLoginGate(){
+ if(activeHrmsUser){show('hrms');return;}
+ if(document.getElementById('hrmsLoginGate'))return;
   const gate=document.createElement('div');gate.id='hrmsLoginGate';gate.style.cssText='position:fixed;inset:0;z-index:99999;background:#080d1b;display:flex;align-items:center;justify-content:center;padding:24px';
   gate.innerHTML='<div class="panel" style="width:min(440px,95vw)"><h2>VR Enterprises · सुरक्षित लॉगिन</h2><p>सॉफ्टवेअर वापरण्यासाठी तुमचा Login ID आणि Password भरा.</p><form id="hrmsLoginForm" class="formrow"><label>Login ID<input name="username" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">लॉगिन</button></form><div id="hrmsLoginError" class="muted"></div></div>';
   document.body.appendChild(gate);
   const legacyDigest=async(salt,pwd)=>{const v=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pwd));return [...new Uint8Array(v)].map(n=>n.toString(16).padStart(2,'0')).join('');};
   $('hrmsLoginForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const u=db.hrms.users.find(x=>x.username.toLowerCase()===v.username.toLowerCase()&&x.active!==false);if(!u||!u.passwordHash||!u.passwordSalt)return $('hrmsLoginError').textContent='Login ID किंवा Password चुकीचा आहे.';const isModern=u.passwordAlgorithm==='PBKDF2-SHA256';const valid=isModern?await window.HRMSCore.hashPassword(v.password,u.passwordSalt)===u.passwordHash:await legacyDigest(u.passwordSalt,v.password)===u.passwordHash;if(!valid)return $('hrmsLoginError').textContent='Login ID किंवा Password चुकीचा आहे.';if(!isModern){u.passwordSalt=crypto.randomUUID();u.passwordHash=await window.HRMSCore.hashPassword(v.password,u.passwordSalt);u.passwordAlgorithm='PBKDF2-SHA256';await window.attendanceAPI.save(db);}activeHrmsUser={id:u.id,name:u.name,role:u.role,employeeId:u.employeeId||null,supervisorId:u.supervisorId||null};gate.remove();applyHrmsPermissions();const allowed=HRMS_ROLE_ACCESS[u.role]||HRMS_ROLE_ACCESS.Employee;hrmsRender(allowed.tabs[0]||'self');show(allowed.views[0]||'hrms');};
- }
- applyHrmsPermissions();
- hrmsRender('leave');
 }
+
 function applyHrmsPermissions(){
  const role=activeHrmsUser?.role||'Admin', access=HRMS_ROLE_ACCESS[role]||HRMS_ROLE_ACCESS.Employee;
  document.querySelectorAll('.sidebar .nav').forEach(b=>{const viewAllowed=access.views.includes(b.dataset.view);const tabAllowed=!b.dataset.hrTab||access.tabs.includes(b.dataset.hrTab);b.style.display=viewAllowed&&tabAllowed?'':'none';});
