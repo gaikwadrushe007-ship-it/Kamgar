@@ -84,3 +84,15 @@ test('Supervisor login is assigned to one team and dashboard data is scoped to t
  assert.ok(renderer.includes("v.role==='Supervisor'&&!v.supervisorId"));
  assert.ok(renderer.includes('supervisorId:u.supervisorId||null'));
 });
+
+test('dark CSS controls, responsive layouts and accessibility rules are present',()=>{
+ assert.match(css,/select\s*\{[^}]*color-scheme\s*:\s*dark/s);
+ assert.match(css,/select option,\s*select optgroup\s*\{[^}]*background-color\s*:/s);
+ assert.match(css,/input:focus-visible,select:focus-visible,textarea:focus-visible/);
+ assert.match(css,/@media\s*\(max-width:\s*760px\)/);
+ assert.match(css,/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+ assert.match(css,/\.edit-dialog\s*\{[^}]*max-height:\s*90vh/s);
+ let depth=0;
+ for(const char of css){if(char==='{')depth++;if(char==='}')depth--;assert.ok(depth>=0,'CSS closing brace without an opening brace');}
+ assert.equal(depth,0,'CSS braces must be balanced');
+});
