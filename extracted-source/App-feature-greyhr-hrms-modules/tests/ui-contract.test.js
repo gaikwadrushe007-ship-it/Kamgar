@@ -258,3 +258,7 @@ test('Electron smoke test verifies Dipak Shendge second-team member mapping',()=
  assert.ok(main.includes("const dipakSecondTeam=['Vaibhav Ambhore','Ajay More','Rohan Gevande']"));
  assert.ok(main.includes('Dipak Shendge second team mapping failed'));
 });
+
+test('Electron smoke test merges duplicate Aadesh Chitnis roster rows into one employee',()=>{
+ assert.ok(main.includes("employee.name==='Aadesh Chitnis').length!==1"));
+});
