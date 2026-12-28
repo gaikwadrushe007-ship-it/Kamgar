@@ -153,7 +153,14 @@ function transitionApproval(current,next){
  if(!Object.prototype.hasOwnProperty.call(allowed,current)||!allowed[current].includes(next))return {ok:false,error:'ही मंजुरी स्थिती बदलण्याची परवानगी नाही.'};
  return {ok:true,status:next};
 }
-const api={parseDateLine,parseAttendanceLine,groupAttendanceLinesByDate,calculatePayroll,parseAadhaarOcrText,transitionApproval,isValidIsoDate,previousAdvanceBalance,leaveDaysInYear,hasLeaveOverlap,hasShiftOverlap,normalizePersonName,employeeNameKey,canonicalDepartmentKey};
+async function hashPassword(password,salt){
+ const cryptoApi=root.crypto;
+ if(!cryptoApi?.subtle)throw new Error('सुरक्षित पासवर्ड एन्क्रिप्शन उपलब्ध नाही.');
+ const key=await cryptoApi.subtle.importKey('raw',new TextEncoder().encode(String(password)),'PBKDF2',false,['deriveBits']);
+ const bits=await cryptoApi.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(String(salt)),iterations:210000,hash:'SHA-256'},key,256);
+ return [...new Uint8Array(bits)].map(value=>value.toString(16).padStart(2,'0')).join('');
+}
+const api={hashPassword,parseDateLine,parseAttendanceLine,groupAttendanceLinesByDate,calculatePayroll,parseAadhaarOcrText,transitionApproval,isValidIsoDate,previousAdvanceBalance,leaveDaysInYear,hasLeaveOverlap,hasShiftOverlap,normalizePersonName,employeeNameKey,canonicalDepartmentKey};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.HRMSCore=api;
 })(typeof window!=='undefined'?window:globalThis);
