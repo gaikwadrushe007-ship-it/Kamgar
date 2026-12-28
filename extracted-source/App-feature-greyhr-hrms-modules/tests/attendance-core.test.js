@@ -242,6 +242,7 @@ test('fresh install seeds a salted-hash Admin account and does not duplicate it'
  assert.equal(user.active,true);
  assert.equal(user.passwordSalt.length,32);
  assert.equal(user.passwordHash.length,64);
+ assert.equal(user.passwordAlgorithm,'PBKDF2-SHA256');
  assert.ok(!Object.prototype.hasOwnProperty.call(user,'password'));
  api.ensureBootstrapAdmin();
  assert.equal(sandbox.db.hrms.users.length,1);
