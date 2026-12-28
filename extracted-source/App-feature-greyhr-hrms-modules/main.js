@@ -28,7 +28,7 @@ const SUPERVISOR_DEFS = [
   {id:'sup-dayanand-kamble',name:'Dayanand Kamble',department:'H Zone'},
   {id:'sup-sandip-bhosale',name:'Sandip Bhosale',department:'H Zone'}
 ];
-const legacyJsonPath = () => path.join(app.getPath('userData'), 'attendance-data.json');
+const CLEAN_START_VERSION = 'kamgar-clean-start-2026-12-28';
 const emptyDb = () => ({ employees: [], attendance: [], lastSync: null, supervisors: [], hrms: { leaves: [], shifts: [], payroll: [], approvals: [], company: {} } });
 
 function normalizeDb(value) {
@@ -224,18 +224,17 @@ app.whenReady().then(() => {
     )
   `);
 
-  // First launch after upgrade: migrate the existing JSON database without losing records.
-  const existing = database.prepare('SELECT id FROM app_state WHERE id = 1').get();
-  if (!existing) {
-    let initial = emptyDb();
-    try {
-      if (fs.existsSync(legacyJsonPath())) {
-        initial = normalizeDb(JSON.parse(fs.readFileSync(legacyJsonPath(), 'utf8')));
-      }
-    } catch (error) {
-      console.error('Legacy data migration failed:', error);
-    }
-    writeDb(initial);
+  // One-time clean-start migration: never import employee or attendance records from an older installation.
+  // The marker prevents later app updates from clearing data entered after this clean release.
+  database.exec('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  const cleanStart = database.prepare('SELECT value FROM app_meta WHERE key = ?').get('clean-start-version');
+  if (cleanStart?.value !== CLEAN_START_VERSION) {
+    database.prepare('DELETE FROM app_state').run();
+    database.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run('clean-start-version', CLEAN_START_VERSION);
+    writeDb(emptyDb());
+  } else if (!database.prepare('SELECT id FROM app_state WHERE id = 1').get()) {
+    writeDb(emptyDb());
   }
 
   // One-time safety snapshot after any legacy JSON migration and before UI data backfill.
