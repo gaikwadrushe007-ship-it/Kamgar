@@ -205,6 +205,7 @@ test('Supervisor dashboard scope returns only assigned team employees and attend
  sandbox.db.attendance=[
   {id:'att-a',name:'Rohidas Pawar',department:'H',supervisorId:'sup-a',status:'Present'},
   {id:'att-b',name:'Sunil Kuchekar',department:'Office',supervisorId:'sup-b',status:'Absent'},
+  {id:'att-cross',name:'Sunil Kuchekar',department:'Office',supervisorId:'sup-a',status:'Present'},
   {id:'att-a-legacy',name:'Deepak Shendge',department:'D',status:'Present'}
  ];
  sandbox.activeHrmsUser={role:'Supervisor',supervisorId:'sup-a'};
@@ -212,7 +213,7 @@ test('Supervisor dashboard scope returns only assigned team employees and attend
  assert.deepEqual(JSON.parse(JSON.stringify(api.getVisibleAttendance().map(x=>x.id))),['att-a','att-a-legacy']);
  sandbox.activeHrmsUser={role:'Admin'};
  assert.equal(api.getVisibleEmployees().length,4);
- assert.equal(api.getVisibleAttendance().length,3);
+ assert.equal(api.getVisibleAttendance().length,4);
 });
 
 test('employee document files and IDs survive duplicate employee migration',()=>{
