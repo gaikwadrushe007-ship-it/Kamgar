@@ -262,3 +262,5 @@ test('Electron smoke test verifies Dipak Shendge second-team member mapping',()=
 test('Electron smoke test merges duplicate Aadesh Chitnis roster rows into one employee',()=>{
  assert.ok(main.includes("employee.name==='Aadesh Chitnis').length!==1"));
 });
+
+test('WhatsApp import is nested directly under attendance in the main navigation',()=>{const attendance=html.indexOf('data-view="attendance"'),importButton=html.indexOf('data-view="import"'),groupStart=html.lastIndexOf('<div class="nav-group">',attendance),groupEnd=html.indexOf('</div>',importButton);assert.ok(groupStart>=0&&attendance<importButton&&importButton<groupEnd);assert.ok(html.indexOf('data-view="employees"')<attendance);assert.ok(html.indexOf('data-hr-tab="payroll"')>importButton);assert.ok(css.includes('.nav-child{'));});
