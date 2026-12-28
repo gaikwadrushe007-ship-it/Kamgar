@@ -498,6 +498,7 @@ app.whenReady().then(() => {
           const failures=[];
           if(!window.HRMSCore)failures.push('HRMS core missing');
           if(!document.getElementById('dashboardSearch'))failures.push('dashboard search missing');
+          if(!document.getElementById('hrmsLoginGate')||!document.getElementById('hrmsLoginForm'))failures.push('first-run admin login gate missing');
           if(!document.getElementById('empDocs'))failures.push('employee document upload missing');
           if(!document.getElementById('employeeDocumentsList'))failures.push('employee documents management section missing');
           const navChecks=[['dashboard',''],['employees',''],['attendance',''],['import',''],['hrms','payroll'],['hrms','settings']];
