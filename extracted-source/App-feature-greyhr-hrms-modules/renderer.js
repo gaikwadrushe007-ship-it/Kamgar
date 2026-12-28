@@ -723,15 +723,8 @@ function applyCompanyBranding(){
  if(hasLogo){logo.src=company.logoDataUrl;logo.style.display='';}else{logo.removeAttribute('src');logo.style.display='none';}
  brand.style.display=hasName||hasLogo?'flex':'none';
 }
-function ensureBootstrapAdmin(){
- db.hrms.users=Array.isArray(db.hrms.users)?db.hrms.users:[];
- if(!db.hrms.users.some(user=>user.role==='Admin')){
-  db.hrms.users.push({id:'bootstrap-admin',name:'Administrator',username:'Admin',role:'Admin',passwordSalt:'04c66fc8dfc55f636b03c2cf3d6b08b3',passwordHash:'db4f767cfa17d1a85d1fc072f4b2f50e85aec7802cf9f38895425fcda00774a6',passwordAlgorithm:'PBKDF2-SHA256',active:true,createdAt:new Date().toISOString()});
- }
-}
 function hrmsInit(){
  db.hrms={leaves:[],shifts:[],payroll:[],approvals:[],overtime:[],holidays:[],users:[],company:{pfRate:12,esiRate:0,pt:0,pfWageCeiling:25000},...(db.hrms||{})};
- ensureBootstrapAdmin();
  applyCompanyBranding();
  DEPARTMENTS=[...new Set([...DEFAULT_DEPARTMENTS,...(Array.isArray(db.hrms.company.departments)?db.hrms.company.departments:[]),...(Array.isArray(db.employees)?db.employees.map(e=>e.department||''):[])].map(canonicalDepartmentName).filter(Boolean))];
  fillDepartmentSelects();
