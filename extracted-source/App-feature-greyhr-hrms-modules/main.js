@@ -492,13 +492,14 @@ app.whenReady().then(() => {
     const checkSmoke=async()=>{
       attempts++;
       try{
-        const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs')})`);
+        const ready=await mainWindow.webContents.executeJavaScript(`({ready:window.__APP_READY===true,core:!!window.HRMSCore,hrms:typeof window.hrmsRender==='function',dashboard:!!document.getElementById('dashboardSearch'),employeeDocs:!!document.getElementById('empDocs'),employeeDocumentsList:!!document.getElementById('employeeDocumentsList')})`);
         if(!ready.ready){if(attempts%10===0)console.log('Waiting for renderer readiness:',attempts);if(attempts>=60)finish(1);else setTimeout(checkSmoke,250);return;}
         const result=await mainWindow.webContents.executeJavaScript(`(()=>{
           const failures=[];
           if(!window.HRMSCore)failures.push('HRMS core missing');
           if(!document.getElementById('dashboardSearch'))failures.push('dashboard search missing');
           if(!document.getElementById('empDocs'))failures.push('employee document upload missing');
+          if(!document.getElementById('employeeDocumentsList'))failures.push('employee documents management section missing');
           const navChecks=[['dashboard',''],['employees',''],['attendance',''],['import',''],['hrms','payroll'],['hrms','settings']];
           for(const [view,tab] of navChecks){
             const selector='.sidebar .nav[data-view="'+view+'"]'+(tab?'[data-hr-tab="'+tab+'"]':'');
