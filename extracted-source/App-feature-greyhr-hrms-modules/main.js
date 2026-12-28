@@ -680,6 +680,96 @@ app.whenReady().then(() => {
             const savedPayroll=(await window.attendanceAPI.read()).hrms.payroll.find(item=>item.employeeId===payrollEmployee.id&&item.month==='2026-12');
             if(!savedPayroll||savedPayroll.pf!==870.97||savedPayroll.remainingAdvance!==50||savedPayroll.paidDays!==15)failures.push('Payroll save, PF, days cut or advance balance calculation failed');
           }
+          window.hrmsRender('leave');
+          const leaveForm=document.getElementById('hrForm');
+          if(!leaveForm)failures.push('Leave form missing');
+          else{
+            leaveForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            leaveForm.elements.namedItem('type').value='Casual Leave';
+            leaveForm.elements.namedItem('from').value='2026-12-30';
+            leaveForm.elements.namedItem('to').value='2026-12-30';
+            leaveForm.elements.namedItem('reason').value='Smoke leave test';
+            await leaveForm.onsubmit({preventDefault(){},target:leaveForm});
+            const leavePolicyForm=document.getElementById('leavePolicyForm');
+            if(leavePolicyForm){leavePolicyForm.elements.namedItem('Casual Leave').value='15';await leavePolicyForm.onsubmit({preventDefault(){},target:leavePolicyForm});}
+            const leaveState=(await window.attendanceAPI.read()).hrms;
+            if(leaveState.leaves.length!==1||leaveState.company.leavePolicy['Casual Leave']!==15)failures.push('Leave request or leave policy save failed');
+            leaveForm.elements.namedItem('from').value='2026-12-30';
+            leaveForm.elements.namedItem('to').value='2026-12-30';
+            await leaveForm.onsubmit({preventDefault(){},target:leaveForm});
+            if((await window.attendanceAPI.read()).hrms.leaves.length!==1)failures.push('Overlapping leave request was not blocked');
+          }
+          window.hrmsRender('shift');
+          const shiftForm=document.getElementById('hrForm');
+          if(!shiftForm)failures.push('Shift form missing');
+          else{
+            shiftForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            shiftForm.elements.namedItem('name').value='Day';
+            shiftForm.elements.namedItem('date').value='2026-12-31';
+            shiftForm.elements.namedItem('start').value='09:00';
+            shiftForm.elements.namedItem('end').value='17:00';
+            await shiftForm.onsubmit({preventDefault(){},target:shiftForm});
+            shiftForm.elements.namedItem('start').value='16:00';
+            shiftForm.elements.namedItem('end').value='20:00';
+            await shiftForm.onsubmit({preventDefault(){},target:shiftForm});
+            if((await window.attendanceAPI.read()).hrms.shifts.length!==1)failures.push('Overlapping shift was not blocked');
+          }
+          window.hrmsRender('time');
+          const overtimeForm=document.getElementById('otForm'),holidayForm=document.getElementById('holidayForm');
+          if(!overtimeForm||!holidayForm)failures.push('Overtime or holiday form missing');
+          else{
+            overtimeForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            overtimeForm.elements.namedItem('date').value='2026-12-31';
+            overtimeForm.elements.namedItem('hours').value='2';
+            await overtimeForm.onsubmit({preventDefault(){},target:overtimeForm});
+            await overtimeForm.onsubmit({preventDefault(){},target:overtimeForm});
+            holidayForm.elements.namedItem('name').value='Smoke Holiday';
+            holidayForm.elements.namedItem('date').value='2027-01-01';
+            holidayForm.elements.namedItem('type').value='Company Holiday';
+            await holidayForm.onsubmit({preventDefault(){},target:holidayForm});
+            await holidayForm.onsubmit({preventDefault(){},target:holidayForm});
+            const timeState=(await window.attendanceAPI.read()).hrms;
+            if(timeState.overtime.length!==1||timeState.holidays.length!==1)failures.push('Overtime or holiday duplicate validation failed');
+          }
+          window.hrmsRender('approval');
+          const approvalControls=[...document.querySelectorAll('[data-astatus]')];
+          if(approvalControls.length<2)failures.push('Leave and overtime approval controls missing');
+          else{
+            for(const control of approvalControls){control.value='Approved';if(typeof control.onchange==='function')await control.onchange();}
+            const approvalState=(await window.attendanceAPI.read()).hrms;
+            if(approvalState.leaves[0]?.status!=='Approved'||approvalState.overtime[0]?.status!=='Approved')failures.push('Leave or overtime approval did not update its source record');
+          }
+          window.hrmsRender('self');
+          const pinForm=document.getElementById('pinForm');
+          if(!pinForm)failures.push('Employee self-service PIN form missing');
+          else{
+            pinForm.elements.namedItem('employeeId').value=payrollEmployee.id;
+            pinForm.elements.namedItem('pin').value='1234';
+            await pinForm.onsubmit({preventDefault(){},target:pinForm});
+            const portalLogin=document.getElementById('portalLogin');
+            portalLogin.elements.namedItem('employeeId').value=payrollEmployee.id;
+            portalLogin.elements.namedItem('pin').value='1234';
+            await portalLogin.onsubmit({preventDefault(){},target:portalLogin});
+            if(!document.getElementById('portalResult').textContent.includes(smokeName))failures.push('Employee self-service PIN login failed');
+          }
+          window.hrmsRender('settings');
+          const companyForm=document.getElementById('hrForm');
+          if(!companyForm)failures.push('Company profile form missing');
+          else{
+            companyForm.elements.namedItem('name').value='Smoke Test Company';
+            companyForm.elements.namedItem('address').value='Pune';
+            companyForm.elements.namedItem('email').value='smoke@example.invalid';
+            companyForm.elements.namedItem('phone').value='9000000000';
+            companyForm.elements.namedItem('gstin').value='TESTGST';
+            companyForm.elements.namedItem('financialYear').value='2026-27';
+            companyForm.elements.namedItem('pfRate').value='12';
+            companyForm.elements.namedItem('esiRate').value='0';
+            companyForm.elements.namedItem('pt').value='200';
+            companyForm.elements.namedItem('monthlyHours').value='208';
+            companyForm.elements.namedItem('overtimeMultiplier').value='1.5';
+            await companyForm.onsubmit({preventDefault(){},target:companyForm});
+            if((await window.attendanceAPI.read()).hrms.company.name!=='Smoke Test Company')failures.push('Company profile save failed');
+          }
           const loginForm=document.getElementById('hrmsLoginForm');
           if(!loginForm||typeof loginForm.onsubmit!=='function')failures.push('Supervisor login form missing');
           else{
