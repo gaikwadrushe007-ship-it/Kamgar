@@ -578,10 +578,17 @@ app.whenReady().then(() => {
             if(!document.getElementById('attendanceList').textContent.includes(smokeName))failures.push('manual attendance save failed');
           }
           const importText=document.getElementById('waText'),importDate=document.getElementById('importDate'),importButton=document.getElementById('parseWhatsApp');
+          const stressWorkers=Array.from({length:9},(_,index)=>({name:'Stress Worker '+(index+1),department:['C','D','F','G','H','Lonavala','Office','C','D'][index]}));
+          for(const worker of stressWorkers){
+            document.getElementById('empName').value=worker.name;
+            document.getElementById('empSalary').value='10000';
+            document.getElementById('empDepartment').value=worker.department;
+            await employeeForm.onsubmit({preventDefault(){},target:employeeForm});
+          }
           if(importText&&importDate&&importButton?.onclick){
-            importText.value=smokeName+' Absent';importDate.value='2026-12-29';
+            importText.value=[smokeName+' Absent',...stressWorkers.map(worker=>worker.name+' Present')].join('\\n');importDate.value='2026-12-29';
             await importButton.onclick();
-            if(!document.getElementById('importResult').textContent.includes('1 नवीन'))failures.push('WhatsApp attendance import failed');
+            if(!document.getElementById('importResult').textContent.includes('10 नवीन'))failures.push('WhatsApp import failed for 10 employees across departments');
           }else failures.push('WhatsApp import controls missing');
           // Exercise a real Supervisor account, cross-department team assignment and dashboard isolation.
           const employeeListDepartment=document.getElementById('employeeListDepartment');
