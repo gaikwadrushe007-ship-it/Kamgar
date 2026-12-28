@@ -244,7 +244,7 @@ function show(view, hrTab) {
     reportAppError(error,'स्क्रीन उघडली, पण माहिती दाखवताना त्रुटी आली');
   }
 }
-document.querySelectorAll('.nav').forEach(b => b.onclick = () => show(b.dataset.view,b.dataset.hrTab||''));
+document.querySelectorAll('.nav').forEach(b => b.onclick = () => b.dataset.view === 'hrms' ? openHrmsLoginGate() : show(b.dataset.view,b.dataset.hrTab||''));
 document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => show(b.dataset.goto));
 function table(headers, rows) {
   return rows.length
