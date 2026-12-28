@@ -31,6 +31,7 @@
       "renderer.js",
       "main.js",
       "preload.js",
+      "src/hrms-core.js",
       "src/**/*",
       "package.json"
     ],
