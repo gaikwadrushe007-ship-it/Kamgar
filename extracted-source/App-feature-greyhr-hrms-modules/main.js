@@ -502,7 +502,16 @@ app.whenReady().then(() => {
   });
   const mainWindow=createWindow();
   if(smokeTest){
-    mainWindow.webContents.on('console-message',(_event,details)=>console.error('Renderer console:',details?.level,details?.message));
+    mainWindow.webContents.on('console-message',(...args)=>{
+      const details=args.length>1?args[1]:args[0];
+      const payload=details&&typeof details==='object'
+        ? {level:details.level,message:details.message,lineNumber:details.lineNumber,sourceId:details.sourceId}
+        : {legacyLevel:args[1],message:args[2],lineNumber:args[3],sourceId:args[4]};
+      console.error('Renderer console event:',JSON.stringify(payload));
+    });
+    mainWindow.webContents.on('preload-error',(_event,preloadPath,error)=>console.error('Electron preload error:',preloadPath,error?.stack||error));
+    mainWindow.webContents.on('did-fail-load',(_event,errorCode,errorDescription,validatedURL)=>console.error('Renderer load error:',errorCode,errorDescription,validatedURL));
+    mainWindow.webContents.on('render-process-gone',(_event,details)=>console.error('Renderer process gone:',JSON.stringify(details)));
     mainWindow.webContents.on('unresponsive',()=>console.error('Renderer became unresponsive during smoke test'));
     let attempts=0,smokeFinished=false,hardTimeout,smokeWorkbookCreated=false;
     const finish=(code)=>{if(smokeFinished)return;smokeFinished=true;if(hardTimeout)clearTimeout(hardTimeout);try{if(database){database.close();database=null;}}catch{}try{fs.rmSync(smokeUserDataPath,{recursive:true,force:true});}catch{}app.exit(code);};
