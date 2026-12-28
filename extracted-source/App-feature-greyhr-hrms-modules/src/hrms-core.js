@@ -65,41 +65,6 @@ function groupAttendanceLinesByDate(rawLines,selectedDate){
   lines:group.lines
  }));
 }
-function parseAadhaarOcrText(rawText){
- const lines=String(rawText||'').replace(/\r/g,'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
- const joined=lines.join(' ');
- const getValue=pattern=>{const line=lines.find(x=>pattern.test(x));return line?line.replace(pattern,'').trim():'';};
- let name=getValue(/^(?:name|नाम|नाव)\s*[:：-]?\s*/i);
- name=name.replace(/\s+(?:aadhaar|uid|mobile|phone|dob|date of birth|address).*$/i,'').trim();
- if(!name){
-  const excluded=/(?:government\s+of\s+india|unique\s+identification|authority\s+of\s+india|uidai|aadhaar|आधार|date\s+of\s+birth|\bdob\b|male|female|पुरुष|स्त्री|address|पत्ता|enrolment|enrollment|year\s+of\s+birth|जन्म)/i;
-  const candidate=lines.find(line=>!excluded.test(line)&&/^[\p{L}\p{M}][\p{L}\p{M}\s.'’\-]{2,}$/u.test(line)&&line.split(/\s+/).filter(Boolean).length>=2&&line.split(/\s+/).length<=5);
-  if(candidate)name=candidate.trim();
- }
- let aadhaar='';const labeledAadhaar=joined.match(/(?:aadhaar|uid|आधार(?:\s*क्रमांक)?)\D{0,24}(\d{4}[\s-]?\d{4}[\s-]?\d{4})/i);
- if(labeledAadhaar)aadhaar=labeledAadhaar[1].replace(/\D/g,'');
- if(!aadhaar){const m=joined.match(/(?:^|\D)(\d{4}[\s-]?\d{4}[\s-]?\d{4})(?:\D|$)/);if(m)aadhaar=m[1].replace(/\D/g,'');}
- let mobile='';const labeledMobile=joined.match(/(?:mobile|phone|मोबाईल|मोबाइल|फोन)\D{0,20}(?:\+?91[\s-]?)?([6-9]\d{9})/i);
- if(labeledMobile)mobile=labeledMobile[1];
- if(!mobile){const candidates=[...joined.matchAll(/(?:^|\D)([6-9]\d{9})(?!\d)/g)].map(x=>x[1]);mobile=candidates.find(x=>x!==aadhaar.slice(-10))||'';}
- const dobRaw=getValue(/^(?:dob|date of birth|जन्मतारीख|जन्म तारीख|जन्मदिनांक|जन्म दिनांक)\s*[:：-]?\s*/i);
- let dob='';const dm=dobRaw.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/),iso=dobRaw.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
- if(dm||iso){let y,mo,d;if(dm){d=+dm[1];mo=+dm[2];y=+dm[3];}else{y=+iso[1];mo=+iso[2];d=+iso[3];}const dt=new Date(Date.UTC(y,mo-1,d));if(y>=1900&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)dob=y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
- const addressIndex=lines.findIndex(x=>/^(?:address|पत्ता)\s*[:：-]?/i.test(x));
- let address='';
- if(addressIndex>=0){
-  const first=lines[addressIndex].replace(/^(?:address|पत्ता)\s*[:：-]?\s*/i,'').trim();
-  const parts=first?[first]:[];
-  for(let i=addressIndex+1;i<Math.min(lines.length,addressIndex+5);i++){
-   const line=lines[i];
-   if(/^(?:name|नाम|नाव|aadhaar|uid|आधार|mobile|phone|मोबाईल|मोबाइल|फोन|dob|date of birth|जन्मतारीख|जन्म तारीख|जन्मदिनांक|जन्म दिनांक|gender|लिंग)\s*[:：-]?/i.test(line)||/\b\d{4}\s*\d{4}\s*\d{4}\b/.test(line))break;
-   if(parts.join(' ').length+line.length>240)break;
-   parts.push(line);
-  }
-  address=parts.join(', ').replace(/\s+/g,' ').trim();
- }
- return {name,aadhaar,mobile,dob,address};
-}
 function calculatePayroll(input){
  const x={...input},fields=['monthDays','paidDays','gross','overtimeHours','overtimePay','basicDa','pfAllowances','pfWage','pfRate','pf','esi','esiRate','pt','oldAdvance','advance','advanceCut','other'];
  for(const key of fields){x[key]=Number(x[key]||0);if(!Number.isFinite(x[key])||x[key]<0)return {error:'पगारातील रक्कम किंवा दिवस योग्य नाहीत.'};}
@@ -160,7 +125,7 @@ async function hashPassword(password,salt){
  const bits=await cryptoApi.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(String(salt)),iterations:210000,hash:'SHA-256'},key,256);
  return [...new Uint8Array(bits)].map(value=>value.toString(16).padStart(2,'0')).join('');
 }
-const api={hashPassword,parseDateLine,parseAttendanceLine,groupAttendanceLinesByDate,calculatePayroll,parseAadhaarOcrText,transitionApproval,isValidIsoDate,previousAdvanceBalance,leaveDaysInYear,hasLeaveOverlap,hasShiftOverlap,normalizePersonName,employeeNameKey,canonicalDepartmentKey};
+const api={hashPassword,parseDateLine,parseAttendanceLine,groupAttendanceLinesByDate,calculatePayroll,transitionApproval,isValidIsoDate,previousAdvanceBalance,leaveDaysInYear,hasLeaveOverlap,hasShiftOverlap,normalizePersonName,employeeNameKey,canonicalDepartmentKey};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.HRMSCore=api;
 })(typeof window!=='undefined'?window:globalThis);
