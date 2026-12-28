@@ -484,22 +484,6 @@ $('attendanceForm').onsubmit = async e => {
   await persist();
 };
 
-function parseAadhaarOcrText(rawText){ return window.HRMSCore.parseAadhaarOcrText(rawText); }
-
-async function runAadhaarOcr(target){
- try{
-  const result=await window.attendanceAPI.readAadhaarOcr();
-  if(result.canceled)return;
-  const {name,aadhaar,mobile,dob,address}=parseAadhaarOcrText(result.text);
-  const set=(id,v)=>{if(v&&$(id))$(id).value=v;};
-  if(target==='edit'){set('editEmployeeName',name);set('editEmployeeAadhaar',aadhaar);set('editEmployeePhone',mobile);set('editEmployeeDob',dob);set('editEmployeeAddress',address);}
-  else{set('empName',name);set('empAadhaar',aadhaar);set('empPhone',mobile);set('empDob',dob);set('empAddress',address);}
-  alert('OCR पूर्ण. वाचलेली माहिती तपासूनच जतन करा.\n'+(name?'नाव: '+name+'\n':'')+(aadhaar?'आधार: •••• •••• '+aadhaar.slice(-4)+'\n':'')+(mobile?'मोबाईल: '+mobile+'\n':'')+(dob?'जन्मतारीख: '+dob+'\n':'')+(address?'पत्ता: '+address:'')+(!name&&!aadhaar&&!mobile&&!dob&&!address?'माहिती स्पष्ट वाचता आली नाही. फोटो सरळ व स्पष्ट ठेवा.':''));
- }catch(e){alert('OCR चालवता आला नाही. OCR भाषा मॉडेल उपलब्ध आहे का ते तपासा.');}
-}
-$('aadhaarOcrAdd').onclick=()=>runAadhaarOcr('add');
-$('aadhaarOcrEdit').onclick=()=>runAadhaarOcr('edit');
-
 $('importEmployeeExcel').onclick = async () => {
   try {
     const imported = await window.attendanceAPI.importEmployeesExcel();
