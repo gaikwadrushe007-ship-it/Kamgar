@@ -210,3 +210,8 @@ test('monthly Excel export fills all-days workers and highlights Sundays',()=>{
  assert.ok(main.includes("new Date(year,month-1,day).getDay() === 0"));
  assert.ok(main.includes("const firstHeaders = ['विभाग','नाव',...dayHeaders,'एकूण दिवस']"));
 });
+
+test('Raju Jadhav is removed from Namdev Waghmare even if still present in the imported roster',()=>{
+ assert.ok(renderer.includes("employee.supervisorId===namdevSupervisorId).length"));
+ assert.ok(renderer.includes("employee.supervisorId===namdevSupervisorId));"));
+});
