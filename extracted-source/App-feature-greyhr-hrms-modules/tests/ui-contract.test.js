@@ -147,3 +147,11 @@ test('ECR CSV and HRMS Excel include month days, paid days and days cut',()=>{
  assert.ok(renderer.includes("Math.max(0,Number(x.monthDays||0)-Number(x.paidDays||0))"));
  assert.ok(main.includes("'Month Days','Paid Days','Days Cut'"));
 });
+
+test('supervisor teams can span departments and the second-team mapping is applied',()=>{
+ assert.ok(renderer.includes('function applyKnownSupervisorAssignments()'));
+ assert.ok(renderer.includes('applyKnownSupervisorAssignments();'));
+ assert.ok(renderer.includes('const list=(db.supervisors||DEFAULT_SUPERVISORS);'));
+ assert.ok(renderer.includes("if(el.value&&!supervisor)return alert"));
+ assert.ok(!renderer.includes('सुपरवायझर एकाच विभागात असणे आवश्यक आहे'));
+});
