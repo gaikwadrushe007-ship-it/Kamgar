@@ -517,7 +517,7 @@ app.whenReady().then(() => {
             if(!target||target.classList.contains('hidden'))failures.push('navigation click failed: '+view+(tab?'/'+tab:''));
             if(!button.classList.contains('active'))failures.push('navigation active state failed: '+view+(tab?'/'+tab:''));
           }
-          const checks=[['payroll',['hrForm','payEmployee','hrExcel','hrCsv']],['leave',['hrForm','leavePolicyForm']],['shift',['hrForm']],['approval',['hrContent']],['reports',['hrReportCsv','hrReportPrint']],['time',['otForm','holidayForm']],['settings',['hrForm','deptForm','userForm']],['self',['pinForm','portalLogin']]];
+          const checks=[['payroll',['hrForm','payEmployee','hrExcel','hrCsv','hrEcrPrint']],['leave',['hrForm','leavePolicyForm']],['shift',['hrForm']],['approval',['hrContent']],['reports',['hrReportCsv','hrReportPrint']],['time',['otForm','holidayForm']],['settings',['hrForm','deptForm','userForm']],['self',['pinForm','portalLogin']]];
           for(const [tab,ids] of checks){window.hrmsRender(tab);for(const id of ids)if(!document.getElementById(id))failures.push(tab+': '+id+' missing');}
           const parsed=window.HRMSCore.parseAttendanceLine('Rohidas Pawar Present');
           if(parsed.error||parsed.name!=='Rohidas Pawar'||parsed.status!=='Present')failures.push('WhatsApp attendance parser failed');
