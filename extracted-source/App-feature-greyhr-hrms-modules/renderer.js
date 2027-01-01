@@ -183,11 +183,19 @@ function migrateAndDeduplicateEmployees() {
     }
   }
   db.employees=merged;
+  // Index employee names once. The previous per-attendance full employee scan made
+  // startup migration quadratic for large attendance histories.
+  const employeesByNameKey=new Map();
+  for(const employee of db.employees){
+    const key=window.HRMSCore.employeeNameKey(employee.name);
+    if(!employeesByNameKey.has(key))employeesByNameKey.set(key,[]);
+    employeesByNameKey.get(key).push(employee);
+  }
   const migratedAttendance=[],attendanceByEmployeeDate=new Map();
   for (const a of db.attendance) {
     const clean=canonicalEmployeeName(a.name);
     const dept=canonicalDepartmentName(a.department||'');
-    const candidates=db.employees.filter(e=>window.HRMSCore.employeeNameKey(e.name)===window.HRMSCore.employeeNameKey(clean));
+    const candidates=employeesByNameKey.get(window.HRMSCore.employeeNameKey(clean))||[];
     let employee=candidates.find(e=>canonicalDepartmentName(e.department||'')===dept);
     if (!employee && candidates.length===1) employee=candidates[0];
     // Ambiguous historic records remain untouched for review; never attach them to a wrong person.
@@ -273,9 +281,22 @@ function render() {
   const summaryMonth=$('dashboardMonth')?.value||today.slice(0,7);
   const summaryEmployees=db.employees.filter(e=>!selectedDepartment||canonicalDepartmentName(e.department||'')===canonicalDepartmentName(selectedDepartment));
   let sumP=0,sumA=0,sumHD=0,sumDays=0;
+  // Resolve each monthly attendance row once instead of rescanning all attendance
+  // records for every employee on every navigation click.
+  const monthlyCounts=new Map();
+  for(const record of db.attendance){
+   if(!String(record.date||'').startsWith(summaryMonth))continue;
+   const employee=findEmployeeByName(record.name,record.department||'');
+   if(!employee)continue;
+   const count=monthlyCounts.get(employee.id)||{p:0,a:0,hd:0};
+   if(record.status==='Present')count.p++;
+   else if(record.status==='Absent')count.a++;
+   else if(record.status==='Half Day')count.hd++;
+   monthlyCounts.set(employee.id,count);
+  }
   const summaryRows=summaryEmployees.map(employee=>{
-   const entries=db.attendance.filter(a=>String(a.date||'').startsWith(summaryMonth)&&attendanceMatchesEmployee(a,employee));
-   const pCount=entries.filter(a=>a.status==='Present').length,aCount=entries.filter(a=>a.status==='Absent').length,hdCount=entries.filter(a=>a.status==='Half Day').length,total=pCount+hdCount/2;
+   const counts=monthlyCounts.get(employee.id)||{p:0,a:0,hd:0};
+   const pCount=counts.p,aCount=counts.a,hdCount=counts.hd,total=pCount+hdCount/2;
    sumP+=pCount;sumA+=aCount;sumHD+=hdCount;sumDays+=total;
    return '<tr><td>'+esc(employee.name)+'</td><td>'+aCount+'</td><td>'+pCount+'</td><td>'+hdCount+'</td><td><b>'+total.toFixed(1)+'</b></td></tr>';
   });
